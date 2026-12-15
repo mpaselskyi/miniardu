@@ -197,6 +197,7 @@ async function openUdp(portNumber) {
   const headers = { 'X-Mini': location.hash.slice(1) };
   async function exchange(path, body) {
     const response = await fetch('/' + path, {method: 'POST', headers, body});
+    if (response.status === 423) throw new Error('Не вдалося відкрити UDP ' + portNumber + '. Відключи попередню сесію або перевір порт.');
     if (!response.ok) throw new Error('Помилка UDP. Перевір локальний порт і перезапусти udp.py.');
     return response;
   }

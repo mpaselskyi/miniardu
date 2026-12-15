@@ -534,7 +534,8 @@ async function disconnect() {
 
 $('transport').onchange = () => {
   set('notice', $('transport').value === 'UDP'
-    ? 'UDP · Запусти python udp.py і надішли MAVLink на IP цього ПК та вибраний порт.'
+    ? (location.hostname === '127.0.0.1' ? 'UDP · Надішли MAVLink на IP цього ПК та вибраний порт.'
+      : 'Відкриється локальна MiniArdu. Якщо вона недоступна, запусти ярлик MiniArdu на ПК.')
     : 'Підключи контролер через USB і вибери його COM-порт.');
   render();
 };
@@ -549,7 +550,10 @@ $('connect').onclick = async () => {
       return;
     }
     if ($('transport').value === 'UDP') {
-      if (location.hostname !== '127.0.0.1' || !location.hash) throw new Error('Для UDP запусти python udp.py у папці Mini Ardu.');
+      if (location.hostname !== '127.0.0.1' || !location.hash) {
+        location.assign('http://127.0.0.1:18765/udp?port=' + encodeURIComponent($('udp-port').value));
+        return;
+      }
       port = await openUdp($('udp-port').value);
     } else {
       port = await navigator.serial.requestPort();
@@ -974,5 +978,11 @@ $('flash').onclick = () => run('flash', async () => {
 
 drawParams();
 render();
+if (location.hostname === '127.0.0.1' && location.hash && location.search.startsWith('?port=')) {
+  const requested = Number(new URLSearchParams(location.search).get('port'));
+  $('transport').value = 'UDP';
+  if (Number.isInteger(requested) && requested >= 1024 && requested <= 65535) $('udp-port').value = requested;
+  $('transport').onchange();
+}
 setInterval(() => { render(); void pollUart(); }, 850);
 if (!supported) set('notice', 'Для USB-підключення відкрий цю сторінку в настільному Chrome або Edge з підтримкою Web Serial.');
