@@ -90,10 +90,57 @@ const paramTable=(()=>{
   const viewport=el('param-scroll'), body=el('diff'), table=el('param-table');
   const height=74;
   let names=[], actual, differences, filter, first=-1, end=-1, frameId;
+  const panel=el('params');
+  const expand=el('param-expand');
+  function sizeTable() {
+    if (panel.hidden) return;
+    const space=window.innerHeight-viewport.getBoundingClientRect().top-14;
+    const available=Math.max(175,Math.floor(space));
+    if (viewport.style.height!==available+'px') {
+      const atEnd=viewport.scrollTop>0 && viewport.scrollHeight-viewport.scrollTop-viewport.clientHeight<=1;
+      viewport.style.height=available+'px';
+      if (atEnd) viewport.scrollTop=viewport.scrollHeight;
+    }
+    panel.style.setProperty('--table-height',available+'px');
+  }
+  function full(enabled) {
+    panel.classList.toggle('expanded',enabled);
+    expand.setAttribute('aria-pressed',String(enabled));
+    expand.textContent=enabled?'⤢ Згорнути':'⛶ На весь екран';
+    if (enabled) el('catalog').open=false;
+    panel.scrollTop=0;
+    sizeTable();
+  }
+  expand.onclick=()=>full(!panel.classList.contains('expanded'));
+  function jump(last) {
+    viewport.scrollTop=last?viewport.scrollHeight:0;
+    paint();
+    viewport.focus({preventScroll:true});
+  }
+  el('param-first').onclick=()=>jump(false);
+  el('param-last').onclick=()=>jump(true);
+  viewport.addEventListener('keydown',event=>{
+    if (event.key==='End'||event.key==='Home') {
+      event.preventDefault();
+      jump(event.key==='End');
+    }
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && panel.classList.contains('expanded') &&
+       el('param-help').hidden && !document.querySelector('dialog[open]')) full(false);
+  });
+  const resize=new ResizeObserver(sizeTable);
+  for (const node of document.querySelectorAll('main > header,main > nav,.quick,#notice,#loading-params,#params > .panel > :not(#param-workspace),#param-help .controls')) resize.observe(node);
+  const scheduleSize=()=>requestAnimationFrame(sizeTable);
+  new MutationObserver(scheduleSize).observe(panel,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('resize',scheduleSize);
+  window.addEventListener('scroll',scheduleSize,{passive:true});
+  panel.addEventListener('scroll',scheduleSize,{passive:true});
   let picked='';
   function select(name,show) {
     picked=name;
     el('param-help').hidden=!show;
+    scheduleSize();
     el('param-workspace').classList.toggle('with-help',show);
     for (const row of body.rows) row.classList.toggle('picked',row.dataset.key===picked);
     if (!show) return;
@@ -112,7 +159,7 @@ const paramTable=(()=>{
     row.setAttribute('aria-hidden','true');
     row.className='spacer';
     const cell=row.insertCell();
-    cell.colSpan=4;
+    cell.colSpan=reference?4:3;
     cell.style.height=(n*height)+'px';
     return row;
   }
@@ -175,8 +222,14 @@ const paramTable=(()=>{
     return row;
   }
   function paint(force=false) {
-    const top=Math.min(Math.max(0,names.length-16),Math.max(0,Math.floor(viewport.scrollTop/height)-7));
-    const stop=Math.min(names.length,top+Math.ceil((viewport.clientHeight||600)/height)+16);
+    const visible=Math.ceil((viewport.clientHeight||600)/height)+1;
+    const start=Math.floor(viewport.scrollTop/height);
+    const top=Math.min(Math.max(0,names.length-visible-8),Math.max(0,start-7));
+    const stop=Math.min(names.length,top+visible+16);
+    const bottom=Math.ceil((viewport.scrollTop+viewport.clientHeight-table.tHead.offsetHeight)/height);
+    el('param-range').textContent=names.length ? (Math.min(names.length,start+1))+'–'+Math.min(names.length,Math.max(start+1,bottom))+' із '+names.length : '';
+    el('param-first').disabled=viewport.scrollTop<1;
+    el('param-last').disabled=!names.length || viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<1;
     if (!force && top===first && stop===end) return;
     first=top; end=stop;
     const focused=document.activeElement;
@@ -187,6 +240,7 @@ const paramTable=(()=>{
     for (let i=first;i<end;i++) fragment.append(createRow(i));
     if (end<names.length) fragment.append(spacer(names.length-end));
     body.replaceChildren(fragment);
+    el('param-last').disabled=!names.length || viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<1;
     if (key) {
       const row=[...body.rows].find(r=>r.dataset.key===key);
       const button=row && [...row.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.textContent)===label);

@@ -487,3 +487,32 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
   #help-body { max-height:22vh }
   .mi-box { height:36vh }
 }
+
+body:has(#params.expanded:not([hidden])) { overflow:hidden }
+#params.expanded:not([hidden]) { position:fixed; inset:0; z-index:50; overflow:auto; background:var(--panel); padding:8px 14px; overscroll-behavior:contain }
+#params.expanded > .panel { padding:0; border:0; margin:0; box-shadow:none }
+#param-toolbar { gap:6px; margin-bottom:8px }
+#param-toolbar h2 { margin:0 auto 0 0 }
+#param-toolbar button { min-height:32px; padding:5px 9px; font-size:13px }
+#param-range { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; margin-right:8px }
+#param-expand { background:var(--soft); color:var(--accent); border-color:transparent }
+#param-scroll { max-height:none; scrollbar-gutter:stable; scroll-behavior:auto }
+#param-workspace { align-items:start }
+#params #catalog { padding:6px 10px; margin-bottom:7px }
+#params .groups { margin-top:7px; padding:6px 9px }
+#params #diff-status { margin:5px 0 }
+#params > .panel { margin:0; padding:10px }
+#params .controls:not(.groups) { gap:7px }
+#params > .panel > .controls button,#params > .panel > .controls select,#params #search { min-height:32px; padding:5px 9px; font-size:13px }
+@media(min-width:1021px) {
+  #param-help { height:var(--table-height,45vh); display:flex; flex-direction:column }
+  #param-help[hidden] { display:none }
+  #help-body { min-height:0; max-height:none; flex:1 }
+}
+@media(max-width:720px) {
+  #param-toolbar h2 { width:100% }
+  #param-range { width:100% }
+  #params.expanded:not([hidden]) { padding:6px }
+  #param-toolbar { gap:3px }
+  #param-toolbar button { font-size:12px; padding:5px }
+}

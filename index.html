@@ -10,14 +10,14 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=mi1">
+  <link rel="stylesheet" href="style.css?v=full1">
   <script defer src="mav-fields.js?v=mi1"></script>
   <script defer src="protocol.js?v=mi1"></script>
   <script defer src="link.js?v=mi1"></script>
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
-  <script defer src="param-ui.js?v=mi1"></script>
+  <script defer src="param-ui.js?v=full1"></script>
   <script defer src="app.js?v=mi1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
@@ -143,7 +143,13 @@
     </section>
     <section id="params" hidden>
       <div class="panel">
-        <h2>Параметри</h2>
+        <div id="param-toolbar" class="controls">
+          <h2>Параметри</h2>
+          <span id="param-range"></span>
+          <button id="param-first" title="До першого рядка">↑ Початок</button>
+          <button id="param-last" title="До останнього рядка">↓ Кінець</button>
+          <button id="param-expand" aria-pressed="false">⛶ На весь екран</button>
+        </div>
         <details id="catalog">
           <summary id="catalog-title">Довідник ArduCopter</summary>
           <p>Тут показано можливі значення. Фактичні параметри підключеного борта наведено в таблиці нижче.</p>
