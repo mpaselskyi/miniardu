@@ -10,13 +10,14 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=diag1">
+  <link rel="stylesheet" href="style.css?v=bits1">
   <script defer src="protocol.js?v=rc4"></script>
   <script defer src="link.js?v=rc4"></script>
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
-  <script defer src="app.js?v=diag1"></script>
+  <script defer src="param-ui.js?v=bits1"></script>
+  <script defer src="app.js?v=bits1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
@@ -143,6 +144,7 @@
           <summary id="catalog-title">Довідник ArduCopter</summary>
           <p>Тут показано можливі значення. Фактичні параметри підключеного борта наведено в таблиці нижче.</p>
           <input type="search" id="catalog-query" placeholder="BATT_MONITOR, SERVO1_FUNCTION, крен…" aria-label="Пошук у довіднику">
+          <label class="mask-toggle"><input type="checkbox" id="catalog-masks"> Лише бітові маски</label>
           <p id="catalog-count" role="status"></p>
           <div class="catalog-body">
             <select size="10" id="catalog-list" aria-label="Параметри довідника"></select>
@@ -154,15 +156,18 @@
           <button id="save-params" disabled>Зберегти .param</button>
           <label class="file">Файл еталона <input id="file" type="file" accept=".param,.parm,.params,.txt,.csv"></label>
           <button id="compare" class="primary" disabled>Порівняти з бортом</button>
-          <input id="search" type="search" aria-label="Пошук параметра" placeholder="Пошук параметра">
+
         </div>
         <div class="controls groups">
+          <input id="search" type="search" aria-label="Пошук параметра" placeholder="Назва, опис або прапорець…">
+          <label class="mask-toggle"><input id="only-masks" type="checkbox"> Бітові маски</label>
           <button id="favorites" aria-pressed="false">★ Улюблені</button>
           <label>Група <select id="group"></select></label>
           <label><input id="only-diff" type="checkbox"> Тільки різниця</label>
         </div>
         <p class="muted" id="diff-status" role="status">Вибери файл параметрів.</p>
-        <div class="table-box"><table>
+        <div class="table-box" id="param-scroll" tabindex="0" aria-label="Таблиця параметрів"><table id="param-table">
+          <colgroup><col><col><col><col></colgroup>
           <thead><tr><th>Параметр</th><th>У файлі</th><th>На борту</th><th>Дія / стан</th></tr></thead>
           <tbody id="diff"></tbody>
         </table></div>
@@ -229,7 +234,23 @@
       </div>
     </section>
   </main>
-  <dialog id="enum-editor">
+  <dialog id="mask-editor" aria-labelledby="mask-title">
+      <div class="mask-head">
+        <small id="mask-kind"></small><h2 id="mask-title"></h2>
+        <details id="bit-help"><summary>Опис параметра</summary><p id="mask-description"></p></details>
+        <div id="mask-preview"><span id="mask-original"></span><strong id="mask-next"></strong><code id="mask-hex"></code></div>
+        <div class="controls"><input type="search" id="bit-search" placeholder="Знайти прапорець…" aria-label="Пошук прапорця">
+          <label><input type="checkbox" id="bit-selected"> Лише вибрані</label>
+        </div>
+      </div>
+      <div id="bit-list"></div>
+      <footer>
+        <p id="mask-status" role="status"></p>
+        <div class="controls"><button id="bit-reset">Відновити</button><button id="bit-cancel">Скасувати</button>
+        <button id="bit-save" class="primary">Записати на борт</button></div>
+      </footer>
+    </dialog>
+    <dialog id="enum-editor">
     <form method="dialog">
       <h2 id="enum-name"></h2>
       <label>Значення <select id="enum-options"></select></label>

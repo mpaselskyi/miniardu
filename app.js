@@ -697,6 +697,12 @@ function describeCatalogItem() {
   description.textContent = parameterDocs(name);
   pane.append(description);
   if (!info) return;
+  if (info.bits) {
+    const preview = document.createElement('button');
+    preview.textContent = 'Спробувати маску без запису';
+    preview.onclick = () => openMask(name,configured.get(name)?.value ?? 0, true);
+    pane.append(preview);
+  }
   if (info.unit) return pane.append(' · Одиниця вимірювання — ' + info.unit);
   for (const [code,text] of Object.entries(info.bits || info.values).sort(([a],[b]) => a-b)) {
     const line = document.createElement('div');
@@ -709,6 +715,7 @@ function describeCatalogItem() {
 function filterCatalog() {
   const query = $('catalog-query').value.trim().toUpperCase();
   const names = parameterDocs.names.filter(name => {
+    if ($('catalog-masks').checked && !paramInfo(name)?.bits) return false;
     if (name.includes(query)) return true;
     const info = paramInfo(name);
     return parameterDocs(name).toUpperCase().includes(query) || Object.values(info?.bits || info?.values || {}).some(v => v.toUpperCase().includes(query));
@@ -722,13 +729,12 @@ function filterCatalog() {
 set('catalog-title','Довідник ArduCopter · ' + parameterDocs.names.length + ' параметрів');
 $('catalog').ontoggle = () => { if ($('catalog').open) filterCatalog(); };
 $('catalog-list').onchange = describeCatalogItem;
-$('catalog-query').oninput = filterCatalog;
+$('catalog-query').oninput = $('catalog-masks').onchange = filterCatalog;
 
 function drawParams() {
   updateFavorites();
   const onlyFavorites = $('favorites').getAttribute('aria-pressed') === 'true';
-  const rows = $('diff');
-  rows.replaceChildren();
+  const masks = $('only-masks').checked;
   const actual = new Map([...configured].map(([key, item]) => [key, item.value]));
   const query = $('search').value.trim().toUpperCase();
   const group = +$('group').value;
@@ -737,69 +743,21 @@ function drawParams() {
     ? new Map([...reference].filter(([key]) => actual.has(key))) : reference;
   const comparison = comparable && actual.size ? compareParams(comparable, actual) : null;
   const different = new Map(comparison?.diff.map(entry => [entry[0], entry[3]]) || []);
-  names.sort((a, b) => groupOf(a) - groupOf(b) || a.localeCompare(b, 'en', { numeric: true }));
-  const shown = names.filter(name => (!group || groupOf(name) === group) && (name.includes(query) ||
-    paramLabel(name,actual.get(name)).toUpperCase().includes(query) ||
-    paramLabel(name,reference?.get(name)).toUpperCase().includes(query)) &&
-    (!$('only-diff').checked || different.has(name)));
-  const fragment = document.createDocumentFragment();
-  let lastGroup = -1;
-  for (const name of shown) {
-    const index = groupOf(name);
-    if (index !== lastGroup) {
-      const heading = document.createElement('tr');
-      heading.className = 'group-row';
-      const cell = heading.insertCell();
-      cell.colSpan = 4;
-      cell.textContent = groups[index][0];
-      fragment.append(heading);
-      lastGroup = index;
-    }
-    const row = document.createElement('tr');
-    const current = actual.get(name);
-    for (const value of [name, valueText(reference?.get(name)), valueText(current), different.get(name) || '']) {
-      row.insertCell().textContent = value;
-    }
-    for (const [i,v] of [[1,reference?.get(name)],[2,current]]) {
-      const title = paramLabel(name,v);
-      if (!title) continue;
-      const hint = document.createElement('small');
-      hint.className = 'param-hint';
-      hint.textContent = title;
-      row.cells[i].append(hint);
-    }
-    row.cells[0].prepend(favoriteStar(name));
-    const description = parameterDocs(name);
-    if (description) {
-      const note = document.createElement('div');
-      note.className = 'param-description';
-      note.textContent = description;
-      row.cells[0].append(note);
-    }
-    if (current === undefined && !paramsComplete) row.cells[3].textContent = 'Ще не зчитано';
-    if (onlyFavorites && current === undefined && !reference?.has(name)) {
-      row.cells[3].textContent = paramsComplete ? 'Відсутній на борту' : 'Очікую зчитування';
-    }
-    if (current !== undefined && configured.get(name).type) {
-      const edit = document.createElement('button');
-      edit.textContent = 'Змінити';
-      edit.className = 'edit-param';
-      edit.setAttribute('aria-label', `Змінити ${name}`);
-      edit.onclick = () => editParam(name);
-      if (reference?.has(name) && reference.get(name) !== current) {
-        const apply = document.createElement('button');
-        apply.className = 'edit-param primary';
-        apply.textContent = 'Записати з файлу';
-        apply.onclick = () => editParam(name,true);
-        row.cells[3].append(' ',apply);
-      }
-      row.cells[3].append(' ', edit);
-    }
-    fragment.append(row);
-  }
-  rows.append(fragment);
+  const shown = names.filter(name => (!group || groupOf(name) === group) &&
+    (!masks || paramInfo(name)?.bits) && (!$('only-diff').checked || different.has(name)) &&
+    (!query || name.includes(query) || parameterDocs(name).toUpperCase().includes(query) ||
+      paramLabel(name,actual.get(name)).toUpperCase().includes(query) ||
+      paramLabel(name,reference?.get(name)).toUpperCase().includes(query) ||
+      Object.values(paramInfo(name)?.bits || {}).some(label => label.toUpperCase().includes(query))));
+  const categories = new Map(shown.map(name => [name,groupOf(name)]));
+  shown.sort((a,b) => categories.get(a)-categories.get(b) || paramCollator.compare(a,b));
+  paramTable.update(shown,actual,different,JSON.stringify([query,group,onlyFavorites,masks,$('only-diff').checked]));
   if (onlyFavorites && !favorites.size) {
     set('diff-status', 'Натисни «Улюблені» ще раз і познач потрібні параметри зірочкою ☆.');
+    return;
+  }
+  if (!shown.length && (names.length || masks)) {
+    set('diff-status', !names.length ? 'Зчитай параметри або відкрий довідник для перегляду масок.' : 'Нічого не знайдено. Перевір пошук і фільтри.');
     return;
   }
   set('diff-status', comparison ? `Збігів ${comparison.equal} · відмінностей ${comparison.diff.length} · рядків ${shown.length}`
@@ -808,6 +766,7 @@ function drawParams() {
 }
 
 function chooseValue(name,current) {
+  if (paramInfo(name)?.bits) return openMask(name,current);
   const values = paramInfo(name)?.values;
   if (!values) return prompt('Нове значення для ' + name,valueText(current));
   const dialog = $('enum-editor'), picker = $('enum-options');
@@ -837,6 +796,10 @@ async function editParam(name, fromFile = false) {
   if (configured.get(name) !== param || !link?.online || (link.board.payload[6] & 128)) return;
   if (text === null) return;
   const value = Math.fround(Number(text.trim()));
+  if (paramInfo(name)?.bits && (!Number.isInteger(value) || value !== Number(text.trim()))) {
+    set('diff-status','Маску неможливо передати без втрати точності. Запис скасовано.');
+    return;
+  }
   const ranges = { 1: [0, 255], 2: [-128, 127], 3: [0, 65535], 4: [-32768, 32767],
     5: [0, 4294967295], 6: [-2147483648, 2147483647] };
   const range = ranges[param.type];
@@ -956,7 +919,7 @@ $('compare').onclick = () => {
   if (configured.size || loadingParams) drawParams();
   else void readParams();
 };
-for (const id of ['group', 'search', 'only-diff']) $(id).oninput = drawParams;
+for (const id of ['group', 'search', 'only-diff', 'only-masks']) $(id).oninput = drawParams;
 let searchTimer;
 $('search').addEventListener('input', () => {
   clearTimeout(searchTimer);
