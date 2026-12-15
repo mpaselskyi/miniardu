@@ -362,6 +362,7 @@ function render() {
     status ? `${current >= 0 ? numeric.format(current / 100) + ' А' : 'Струм невідомий'}${remaining >= 0 ? ' · ' + remaining + '%' : ''}` : '',
     status && voltage !== 65535 && voltage > 0 ? 'ok' : '');
 
+  if (page === 'diagnostics') window.renderDiagnostics?.();
   if (page === 'overview') renderChannels(online);
   if (page === 'uart') renderUart();
   window.channelView?.render();

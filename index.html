@@ -6,20 +6,22 @@
   <title>Mini Ardu</title>
   <script>
     try {
+      if (localStorage.getItem('miniardu.compact') === 'true') document.documentElement.classList.add('compact');
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=rc5">
+  <link rel="stylesheet" href="style.css?v=diag1">
   <script defer src="protocol.js?v=rc4"></script>
   <script defer src="link.js?v=rc4"></script>
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
-  <script defer src="app.js?v=rc4"></script>
+  <script defer src="app.js?v=diag1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
   <script defer src="quick.js?v=rc4"></script>
+  <script defer src="diagnostics.js?v=diag1"></script>
 </head>
 <body>
   <main>
@@ -31,6 +33,7 @@
         <label id="udp-options" hidden>Порт <input type="number" id="udp-port" min="1024" max="65535" value="14550" style="width:100px"></label>
         <label class="baud">біт/с <select id="baud"><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option></select></label>
         <button id="connect" class="primary">Підключити USB</button>
+        <button id="compact" aria-pressed="false" title="Увімкнути компактну темну тему">Компактно</button>
         <button id="theme" aria-label="Темна тема" aria-pressed="false">☾ Темна</button>
       </div>
     </header>
@@ -46,6 +49,7 @@
     <div id="loading-params" hidden><progress id="param-progress"></progress><span id="param-count"></span></div>
     <nav aria-label="Розділи">
       <button aria-pressed="true" data-page="overview">Огляд</button>
+      <button aria-pressed="false" data-page="diagnostics">Діагностика</button>
       <button aria-pressed="false" data-page="telemetry">Канали RC</button>
       <button aria-pressed="false" data-page="modes">Режими польоту</button>
       <button aria-pressed="false" data-page="servos">Серви</button>
@@ -54,7 +58,15 @@
       <button aria-pressed="false" data-page="uart">UART</button>
       <button aria-pressed="false" data-page="firmware">Прошивка</button>
     </nav>
-    <section id="overview" aria-label="Огляд">
+    <section id="diagnostics" hidden>
+      <div class="controls diag-head">
+        <h2>Діагностика</h2><span id="diag-total"></span>
+        <button id="diag-export" class="primary" disabled>Зберегти звіт ↓</button>
+      </div>
+      <div id="diag-cards"></div>
+      <div class="panel diag-log"><h2>Останні попередження борта</h2><div id="diag-events"></div></div>
+    </section>
+    <section id="overview"  aria-label="Огляд">
       <div id="summary"></div>
       <div id="blocks" role="status" hidden></div>
       <div class="grid">

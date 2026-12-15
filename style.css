@@ -345,3 +345,37 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
   #rc-grid .unassigned { float:left; font-size:11px; margin-top:3px }
   #rc-grid .unassigned + small { text-align:right }
 }
+.diag-head { margin:10px 0 14px }
+.diag-head h2 { margin:0; font-size:20px }
+#diag-total,.diag-log { color:var(--muted); font-size:14px }
+#diag-export { margin-left:auto }
+#diag-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:12px }
+#diag-cards article { --tone:var(--muted); --wash:var(--tint); padding:14px; border:1px solid var(--line); border-radius:12px; background:linear-gradient(125deg,var(--wash),var(--panel) 78%); min-width:0; overflow-wrap:anywhere }
+#diag-cards article[data-state=ok] { --tone:var(--ok); --wash:var(--good-bg) }
+#diag-cards article[data-state=warn] { --tone:var(--warning); --wash:var(--warn-bg); border-color:var(--warning) }
+#diag-cards article[data-state=off] { --tone:var(--accent); --wash:var(--soft) }
+#diag-cards header { margin:0 0 7px; padding:0; gap:4px; min-height:0; border:none; background:none }
+#diag-cards h3,.diag-log h2 { margin:0; color:var(--text); font-size:14px; font-weight:650 }
+#diag-cards span { font-size:12px; color:var(--tone); font-weight:600 }
+#diag-cards span::before { content:""; display:inline-block; width:7px; height:7px; background:currentColor; border-radius:50%; margin-right:5px }
+#diag-cards strong { font-size:20px; font-variant-numeric:tabular-nums; color:var(--tone) }
+#diag-cards p,#diag-events { margin-top:5px; font-size:13px; color:var(--muted); overflow-wrap:anywhere }
+#diag-events { max-height:125px; overflow:auto }
+#compact[aria-pressed=true] { background:var(--soft); color:var(--accent); border-color:var(--accent) }
+.compact main { padding:8px 14px }
+.compact main > header,.compact .quick,.compact .notice,.compact nav { margin:0 0 6px; gap:6px }
+.compact .quick,.compact .notice,.compact nav { padding:5px 9px; font-size:13px }
+.compact .brand h1 { font-size:21px }
+.compact .brand p { display:none }
+.compact .controls { gap:6px }
+.compact main button,.compact main select { min-height:30px; padding:4px 9px; font-size:13px }
+.compact .diag-head { margin:6px 0 }
+.compact .diag-head h2 { font-size:17px; margin-right:10px }
+.compact #diag-cards { gap:7px; margin-bottom:7px }
+.compact #diag-cards article,.compact .diag-log { padding:9px 12px }
+.compact #diag-cards header { margin-bottom:3px }
+.compact #diag-cards strong { font-size:18px }
+.compact #diag-cards p { margin-top:2px }
+@media(max-width:1100px) { #diag-cards { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media(max-width:820px) { #diag-cards { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:520px) { #diag-cards { grid-template-columns:1fr } #diag-export { margin:0 } }
