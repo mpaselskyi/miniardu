@@ -4,6 +4,10 @@ const crcExtra = new Map([
   [173, 83], [191, 92], [192, 36], [253, 83], [11030, 144], [11031, 133], [11032, 85],
 ]);
 
+if (typeof mavFields !== 'undefined') {
+  for (const [id,definition] of Object.entries(mavFields)) crcExtra.set(Number(id),definition[1]);
+}
+
 function checksum(bytes, extra) {
   let crc = 65535;
   for (const byte of [...bytes, extra]) {
@@ -52,9 +56,9 @@ class PacketReader {
           offset++;
           continue;
         }
-        const payload = new Uint8Array(254);
+        const payload = new Uint8Array(255);
         payload.set(bytes.subarray(offset + header, end));
-        messages.push({ id, v2, sys: bytes[offset + (v2 ? 5 : 3)], comp: bytes[offset + (v2 ? 6 : 4)],
+        messages.push({ id, v2, length, seq:bytes[offset+(v2?4:2)], sys: bytes[offset + (v2 ? 5 : 3)], comp: bytes[offset + (v2 ? 6 : 4)],
           payload, data: new DataView(payload.buffer) });
       }
       offset = tail;

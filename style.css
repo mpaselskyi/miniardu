@@ -443,3 +443,47 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
 #bit-help p { margin-top:7px; max-height:85px }
 #catalog .mask-toggle { display:inline-flex; align-items:center; gap:5px; padding:7px }
 #catalog-values button { margin:9px 0; color:var(--accent) }
+
+.uart-progress { margin:12px 0; padding:12px 15px; background:var(--soft); color:var(--accent); border-radius:12px; font-variant-numeric:tabular-nums }
+.uart-progress > div:first-child { display:flex; justify-content:space-between; gap:8px }
+.uart-progress progress { display:block; width:100%; margin:6px 0; height:14px; accent-color:var(--action) }
+.uart-progress > div:last-child,#probe-history { color:var(--text); font-size:14px }
+.uart-progress[data-state=stopped] { color:var(--warning); background:var(--warn-bg) }
+#probe-history:empty { display:none }
+#probe-history li { padding:4px }
+#probe-history li[data-state=ok] { color:var(--ok); font-weight:650 }
+#probe-history li[data-state=warn] { color:var(--warning) }
+#refresh-data { color:var(--accent); background:var(--soft); border-color:transparent }
+
+#inspector h2 { margin:0 auto 0 0 }
+#inspector .muted { margin:10px 0; font-size:13px }
+#mi-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px }
+.mi-box { height:clamp(300px,54vh,740px); overflow:auto; border:1px solid var(--line); border-radius:10px; font-variant-numeric:tabular-nums }
+.mi-box h3,#mi-columns #mi-detail { padding:0 12px; margin:9px 0; overflow-wrap:anywhere }
+.mi-box td,.mi-box th { padding:7px 9px; font-size:13px }
+.mi-box th { z-index:1 }
+#mi-rows tr { cursor:pointer }
+#mi-rows button { color:inherit; font:600 13px Consolas,monospace; background:none; border:none; padding:0; min-height:25px }
+#mi-rows tr.stale { color:var(--muted) }
+#mi-rows tr:hover,#diff tr[data-key]:hover { cursor:pointer; background:var(--tint) }
+#mi-rows tr.current,#diff tr.picked td:first-child,.help-active { color:var(--accent); background:var(--soft); box-shadow:inset 3px 0 var(--bar) }
+#mi-fields td:nth-child(2) { white-space:normal; white-space:pre-wrap; min-width:108px; overflow-wrap:anywhere; color:var(--accent); font:600 13px Consolas,monospace }
+#mi-fields td:last-child { color:var(--muted) }
+#param-workspace.with-help { display:grid; grid-template-columns:minmax(0,1fr) clamp(270px,24vw,355px); gap:10px }
+#param-workspace #param-scroll { min-width:0 }
+#param-help { border:1px solid var(--line); border-radius:10px; background:var(--tint); overflow:hidden; min-width:0 }
+#param-help .controls { padding:6px 12px; justify-content:space-between; border-bottom:1px solid var(--line) }
+#help-close { font-size:21px; padding:0 9px; min-height:30px }
+#help-body { padding:12px; max-height:calc(clamp(290px,53vh,760px) - 50px); overflow:auto; overflow-wrap:anywhere; font-size:14px }
+#help-body p { margin:9px 0 }
+#help-body div { padding:6px 9px; border-bottom:1px solid var(--line) }
+#help-body button { margin:5px 0 }
+.help-current,#help-body strong { color:var(--accent) }
+#param-workspace.with-help #param-table.no-file { min-width:565px }
+#param-workspace.with-help #param-table.no-file col:last-child { width:124px }
+@media(max-width:1020px) {
+  #mi-columns,#param-workspace.with-help { grid-template-columns:minmax(0,1fr) }
+  #param-help { grid-row:1 }
+  #help-body { max-height:22vh }
+  .mi-box { height:36vh }
+}

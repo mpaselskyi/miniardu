@@ -288,6 +288,8 @@ function render() {
   document.querySelector('.baud').hidden = udp;
   $('connect').textContent = link ? 'Відключити' : 'Підключити ' + $('transport').value;
   $('connect').disabled = disabled || (!udp && !supported);
+  $('refresh-data').disabled = !online || disabled || Boolean(loadingParams);
+  set('refresh-data',loadingParams ? 'Зчитую дані…' : '↻ Оновити дані');
   $('read-params').disabled = !online || disabled || Boolean(loadingParams);
   $('compare').disabled = !online || disabled || !reference;
   $('save-params').disabled = !paramsComplete || disabled;
@@ -365,6 +367,7 @@ function render() {
   if (page === 'diagnostics') window.renderDiagnostics?.();
   if (page === 'overview') renderChannels(online);
   if (page === 'uart') renderUart();
+  if (page === 'inspector') window.mavInspector?.paint();
   window.channelView?.render();
   window.frameView?.();
   window.quickView?.();
@@ -481,6 +484,17 @@ function renderUart() {
     : link?.online ? 'Очікую знімок @SYS/uarts.txt…' : 'Підключи борт для живих лічильників.'));
 }
 
+function uartProgress(id,stage,fraction,stats,state='running') {
+  const panel=$(id+'-progress');
+  panel.hidden=false;
+  panel.dataset.state=state;
+  set(id+'-stage',stage);
+  const pct=Math.min(100,Math.floor(fraction*100));
+  $(id+'-bar').value=pct;
+  set(id+'-percent',pct+'%');
+  set(id+'-stats',stats);
+}
+
 function probeBoardPort(port) {
   return run('probe-port', async () => {
     const board = link;
@@ -489,6 +503,16 @@ function probeBoardPort(port) {
     const device = 100 + Number(port.slice(6));
     const bytes = [];
     let replies = 0;
+    const baud = configured.get(port+'_BAUD')?.value;
+    const speed = baud === undefined ? 'поточна швидкість' : (baudCodes.get(baud) ?? (baud < 2000 ? baud*1000 : baud))+' бод';
+    function showPort(step,state='running') {
+      const protocol = bytes.length ? detectUart(Uint8Array.from(bytes)) : '';
+      const action = state==='running' ? 'Читаю RX' : state==='stopped' ? 'Перервано' : 'Завершено';
+      uartProgress('port',port+' · '+speed+' · '+action,step/40,
+        'Запити '+step+'/40 · Відповіді '+replies+' · RX '+bytes.length+' Б · '+
+        (protocol || (bytes.length ? 'Протокол не визначено' : replies ? 'RX порожній' : 'Без відповіді')),state);
+      set('hex',bytes.slice(0,64).map(n=>n.toString(16).padStart(2,'0')).join(' '));
+    }
     const receive = ({id,payload}) => {
       if (id === 126 && payload[6] === device && payload[7] & 1 && payload[8] <= 70) {
         replies++;
@@ -500,13 +524,24 @@ function probeBoardPort(port) {
     request[7] = 2;
     set('hex','');
     set('port-result',port + ' · читаю RX…');
+    showPort(0);
+    const panel=$('port-progress');
+    if (panel.getBoundingClientRect().bottom > innerHeight) panel.scrollIntoView({block:'nearest'});
     board.pending.add(receive);
+    let sent=0;
     try {
       for (let i=0; i<40; i++) {
         if (link !== board || !board.online || board.board.payload[6] & 128) throw new Error('Перевірку перервано.');
         await board.send(126,request);
+        sent++;
         await sleep(60);
+        if (board !== link) return;
+        if (sent<40) showPort(sent);
       }
+      showPort(sent,'done');
+    } catch (error) {
+      if (board===link) showPort(sent,'stopped');
+      throw error;
     } finally {
       board.pending.delete(receive);
     }
@@ -554,6 +589,7 @@ async function disconnect() {
   uartSample = -Infinity;
   set('hex','');
   set('port-result','');
+  $('port-progress').hidden=true;
   loadingParams = null;
   paramsComplete = false;
   $('loading-params').hidden = true;
@@ -594,6 +630,7 @@ $('connect').onclick = async () => {
       port = await navigator.serial.requestPort();
       await port.open({ baudRate: +$('baud').value, bufferSize: 65536 });
     }
+    window.mavInspector?.clear();
     const current = new BoardLink(port, onMessage, error => {
       if (link !== current) return;
       set('notice', error ? `Зв’язок перервався. ${error.message}` : 'USB-зв’язок закрито.');
@@ -686,16 +723,25 @@ function favoriteStar(name) {
 
 function describeCatalogItem() {
   const name = $('catalog-list').value;
+  describeParameter(name,$('catalog-values'));
+}
+function describeParameter(name,pane) {
   const info = paramInfo(name);
-  const pane = $('catalog-values');
   pane.replaceChildren();
   if (!name) return;
   const title = document.createElement('strong');
   title.textContent = name;
   pane.append(title);
   const description = document.createElement('p');
-  description.textContent = parameterDocs(name);
+  description.textContent = parameterDocs(name) || 'Для цього параметра немає опису в довіднику ArduCopter.';
   pane.append(description);
+  const current = configured.get(name)?.value;
+  if (current !== undefined) {
+    const value = document.createElement('p');
+    value.className = 'help-current';
+    value.textContent = 'На борту · ' + describedValue(name,current);
+    pane.append(value);
+  }
   if (!info) return;
   if (info.bits) {
     const preview = document.createElement('button');
@@ -708,6 +754,7 @@ function describeCatalogItem() {
     const line = document.createElement('div');
     const key = document.createElement('b');
     key.textContent = info.bits ? 'Біт ' + code : code;
+    if (current !== undefined && (info.bits ? (current & (1<<Number(code))) : current === Number(code))) line.className='help-active';
     line.append(key, ' · ' + text);
     pane.append(line);
   }
@@ -790,6 +837,8 @@ async function editParam(name, fromFile = false) {
     set('diff-status', 'Для запису потрібен роззброєний підключений борт.');
     return;
   }
+  paramTable.select(name,false);
+  $('catalog').open=false;
   const param = configured.get(name);
   if (fromFile && (!reference?.has(name) || !confirm(name + ' · ' + describedValue(name,param.value) + ' → ' + describedValue(name,reference.get(name)) + '. Записати на борт?'))) return;
   const text = fromFile ? String(reference.get(name)) : await chooseValue(name,param.value);
@@ -859,6 +908,8 @@ async function prioritize(job) {
 
 async function readParams() {
   if (!link?.online || loadingParams || operation) return;
+  if (document.querySelector('#outputs tr.selected, #modes .changed') &&
+      !confirm('Повторне зчитування скине незаписані зміни серв або режимів. Продовжити?')) return;
   const job = {connection:link, asked:new Set(), revision:0};
   loadingParams = job;
   paramsComplete = false;
@@ -912,6 +963,12 @@ async function readParams() {
   }
 }
 
+$('refresh-data').onclick = async () => {
+  const board = link, before = configured;
+  await readParams();
+  if (board === link && before !== configured && paramsComplete)
+    set('notice','Оновлено ' + configured.size + ' параметрів · ' + new Date().toLocaleTimeString('uk-UA'));
+};
 $('read-params').onclick = $('read-uart').onclick = readParams;
 $('compare').onclick = () => {
   $('only-diff').checked = true;
@@ -985,47 +1042,72 @@ $('probe').onclick = async () => {
     const port = await navigator.serial.requestPort();
     if (port === link?.port) throw new Error('Вибери окремий USB–UART адаптер.');
     const speeds = +picker.value ? [+picker.value] : [115200,57600,38400,9600,19200,230400,420000,460800,921600,100000];
-    const results = [];
-    for (const baudRate of speeds) {
-      set('probe-status', 'Слухаю RX · ' + baudRate + ' бод');
-      const options = baudRate === 100000 ? {parity:'even',stopBits:2} : {};
+    const history=$('probe-history');
+    history.replaceChildren();
+    set('probe-status','Перевіряю швидкості адаптера…');
+    let successes=0;
+    const duration=speeds.length===1 ? 2500 : 1300;
+    for (const [index,baudRate] of speeds.entries()) {
+      const stage=(index+1)+'/'+speeds.length+' · '+baudRate+' бод · '+(baudRate===100000?'8E2':'8N1');
+      const row=document.createElement('li');
+      history.append(row);
+      row.textContent=baudRate+' бод · відкриваю порт…';
+      uartProgress('probe',stage,index/speeds.length,'Відкриваю порт…');
+      const options=baudRate===100000 ? {parity:'even',stopBits:2} : {};
       try {
         await port.open({baudRate,bufferSize:65536,...options});
       } catch (error) {
-        if (speeds.length === 1) throw error;
+        row.textContent=baudRate+' бод · '+error.message;
+        row.dataset.state='warn';
         continue;
       }
-      const reader = port.readable.getReader();
-      const sample = new Uint8Array(65536);
-      let count = 0;
-      const start = performance.now();
-      const timer = setTimeout(() => void reader.cancel().catch(() => {}),speeds.length === 1 ? 2500 : 1300);
+      const sample=new Uint8Array(65536);
+      let count=0,reader,timer,ticker,problem;
+      const start=performance.now();
+      function update() {
+        const elapsed=performance.now()-start;
+        const stats='RX '+count+' Б · '+numeric.format(count/Math.max(1,elapsed))+' кБ/с';
+        row.textContent=baudRate+' бод · '+stats;
+        uartProgress('probe',stage,(index+Math.min(.99,elapsed/duration))/speeds.length,stats+' · Слухаю RX…');
+      }
       try {
+        reader=port.readable.getReader();
+        timer=setTimeout(()=>void reader.cancel().catch(()=>{}),duration);
+        ticker=setInterval(update,100);
+        update();
         for (;;) {
-          const {value,done} = await reader.read();
+          const {value,done}=await reader.read();
           if (done) break;
-          if (count < sample.length) sample.set(value.subarray(0,sample.length-count),count);
-          count += value.length;
+          if (count<sample.length) sample.set(value.subarray(0,sample.length-count),count);
+          count+=value.length;
         }
-      } catch (error) {
-        if (speeds.length === 1) throw error;
-      } finally {
+      } catch (error) { problem=error.message; }
+      finally {
         clearTimeout(timer);
-        reader.releaseLock();
+        clearInterval(ticker);
+        reader?.releaseLock();
         await port.close();
       }
-      const rate = numeric.format(count/Math.max(1,performance.now()-start));
-      const detected = detectUart(sample.subarray(0,count));
-      const result = baudRate + ' бод · RX ' + rate + ' кБ/с';
-      if (detected) {
-        set('probe-status',detected + ' · ' + result);
+      const detected=detectUart(sample.subarray(0,count));
+      const rate=numeric.format(count/Math.max(1,performance.now()-start));
+      const result=baudRate+' бод · RX '+count+' Б · '+rate+' кБ/с';
+      row.textContent=result+' · '+(problem || detected || (count?'Невідомий протокол':'Без даних'));
+      row.dataset.state=problem?'warn':detected?'ok':'';
+      if (!problem) successes++;
+      if (detected && !problem) {
+        uartProgress('probe','Знайдено · '+detected,1,result,'done');
+        set('probe-status','Завершено на швидкості '+baudRate+' бод.');
         return;
       }
-      results.push(result);
     }
-    set('probe-status',results.length ? 'Протокол не визначено. ' + results.join(' / ') : 'Не вдалося відкрити адаптер.');
+    const status=successes?'Протокол не визначено':'Не вдалося прочитати порт';
+    uartProgress('probe',status,1,'Перевірено швидкостей без помилок · '+successes+'/'+speeds.length,'done');
+    set('probe-status',status+'. Дивись результати за швидкостями.');
   } catch (error) {
-    if (error.name !== 'NotFoundError') set('probe-status',error.message);
+    if (error.name !== 'NotFoundError') {
+      set('probe-status',error.message);
+      uartProgress('probe','Перервано',$('probe-bar').value/100,error.message,'stopped');
+    }
   } finally {
     picker.disabled = false;
     $('probe').disabled = !supported;

@@ -90,6 +90,23 @@ const paramTable=(()=>{
   const viewport=el('param-scroll'), body=el('diff'), table=el('param-table');
   const height=74;
   let names=[], actual, differences, filter, first=-1, end=-1, frameId;
+  let picked='';
+  function select(name,show) {
+    picked=name;
+    el('param-help').hidden=!show;
+    el('param-workspace').classList.toggle('with-help',show);
+    for (const row of body.rows) row.classList.toggle('picked',row.dataset.key===picked);
+    if (!show) return;
+    describeParameter(name,el('help-body'));
+    el('help-body').scrollTop=0;
+    el('catalog-masks').checked=false;
+    el('catalog-query').value=name;
+    if (el('catalog').open) filterCatalog();
+  }
+  el('help-close').onclick=()=>select(picked,false);
+  document.addEventListener('keydown',event=>{
+    if (event.key==='Escape' && !el('param-help').hidden && !document.querySelector('dialog[open]')) select(picked,false);
+  });
   function spacer(n) {
     const row=document.createElement('tr');
     row.setAttribute('aria-hidden','true');
@@ -113,16 +130,12 @@ const paramTable=(()=>{
     row.setAttribute('aria-rowindex',i+2);
     row.dataset.key=name;
     const key=row.insertCell();
-    const title=action(name,()=>{
-      if (!parameterDocs.names.includes(name)) return;
-      $('catalog').open=true;
-      $('catalog-masks').checked=false;
-      $('catalog-query').value=name;
-      filterCatalog();
-      $('catalog').scrollIntoView({block:'nearest'});
-    },'param-key');
-    title.title='Відкрити опис у довіднику';
-    if (!parameterDocs(name)) title.disabled=true;
+    row.classList.toggle('picked',name===picked);
+    const title=action(name,()=>select(name,true),'param-key');
+    title.title='Показати довідку';
+    row.onclick=event=>{
+      if (!event.target.closest('button') && !window.getSelection().toString()) select(name,true);
+    };
     key.append(favoriteStar(name),title);
     const desc=document.createElement('div');
     desc.className='param-description';
@@ -185,7 +198,9 @@ const paramTable=(()=>{
     frameId=requestAnimationFrame(()=>{frameId=0;paint();});
   },{passive:true});
   new ResizeObserver(()=>paint()).observe(viewport);
-  return {update(keys,values,diff,mode) {
+  return {select,update(keys,values,diff,mode) {
+    if (picked && !keys.includes(picked)) select('',false);
+    if (picked && !el('param-help').hidden && values.get(picked)!==actual?.get(picked)) describeParameter(picked,el('help-body'));
     if (mode!==filter) viewport.scrollTop=0;
     filter=mode; names=keys; actual=values; differences=diff;
     table.setAttribute('aria-rowcount',names.length+1);

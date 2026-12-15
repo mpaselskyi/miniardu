@@ -24,6 +24,7 @@ class BoardLink {
         const { value, done } = await this.reader.read();
         if (done) break;
         for (const message of this.parser.push(value)) {
+          window.mavInspector?.receive(message);
           if (message.id === 0 && message.comp === 1 && message.sys && message.payload[5] === 3 &&
               (!this.board || this.board.sys === message.sys)) {
             this.board = message;

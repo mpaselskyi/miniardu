@@ -10,19 +10,21 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=bits1">
-  <script defer src="protocol.js?v=rc4"></script>
-  <script defer src="link.js?v=rc4"></script>
+  <link rel="stylesheet" href="style.css?v=mi1">
+  <script defer src="mav-fields.js?v=mi1"></script>
+  <script defer src="protocol.js?v=mi1"></script>
+  <script defer src="link.js?v=mi1"></script>
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
-  <script defer src="param-ui.js?v=bits1"></script>
-  <script defer src="app.js?v=bits1"></script>
+  <script defer src="param-ui.js?v=mi1"></script>
+  <script defer src="app.js?v=mi1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
   <script defer src="quick.js?v=rc4"></script>
   <script defer src="diagnostics.js?v=diag1"></script>
+  <script defer src="inspector.js?v=mi1"></script>
 </head>
 <body>
   <main>
@@ -34,6 +36,7 @@
         <label id="udp-options" hidden>Порт <input type="number" id="udp-port" min="1024" max="65535" value="14550" style="width:100px"></label>
         <label class="baud">біт/с <select id="baud"><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option></select></label>
         <button id="connect" class="primary">Підключити USB</button>
+        <button id="refresh-data" disabled title="Повторно зчитати всі параметри з борта">↻ Оновити дані</button>
         <button id="compact" aria-pressed="false" title="Увімкнути компактну темну тему">Компактно</button>
         <button id="theme" aria-label="Темна тема" aria-pressed="false">☾ Темна</button>
       </div>
@@ -57,6 +60,7 @@
       <button aria-pressed="false" data-page="params">Параметри</button>
       <button aria-pressed="false" data-page="motors">Мотори</button>
       <button aria-pressed="false" data-page="uart">UART</button>
+      <button aria-pressed="false" data-page="inspector">MAVLink Inspector</button>
       <button aria-pressed="false" data-page="firmware">Прошивка</button>
     </nav>
     <section id="diagnostics" hidden>
@@ -166,11 +170,17 @@
           <label><input id="only-diff" type="checkbox"> Тільки різниця</label>
         </div>
         <p class="muted" id="diff-status" role="status">Вибери файл параметрів.</p>
+        <div id="param-workspace">
         <div class="table-box" id="param-scroll" tabindex="0" aria-label="Таблиця параметрів"><table id="param-table">
           <colgroup><col><col><col><col></colgroup>
           <thead><tr><th>Параметр</th><th>У файлі</th><th>На борту</th><th>Дія / стан</th></tr></thead>
           <tbody id="diff"></tbody>
         </table></div>
+        <aside id="param-help" hidden aria-label="Довідка про параметр">
+          <div class="controls"><strong>Довідник</strong><button id="help-close" aria-label="Закрити довідку">×</button></div>
+          <div id="help-body"></div>
+        </aside>
+        </div>
       </div>
     </section>
     <section id="motors" hidden>
@@ -207,6 +217,11 @@
           <thead><tr><th>Порт</th><th>Протокол</th><th>Бод</th><th>RX / TX, кбіт/с</th><th>RX, кБ/с</th><th>TX, кБ/с</th><th>Втрачено RX, Б</th><th>Перевірка</th></tr></thead>
           <tbody id="uart-rows"></tbody>
         </table></div>
+        <div class="uart-progress" id="port-progress" hidden>
+          <div><strong id="port-stage"></strong><span id="port-percent"></span></div>
+          <progress id="port-bar" max="100" value="0" aria-label="Прогрес перевірки UART"></progress>
+          <div id="port-stats"></div>
+        </div>
         <p class="muted" id="port-result" role="status">«Пробити» читає RX на поточній швидкості. Під час перевірки частина даних може не потрапити до драйвера борта.</p>
         <code id="hex"></code>
       </div>
@@ -217,7 +232,33 @@
           <label>біт/с <select id="probe-baud"><option value="0">Автопошук</option><option>100000</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option><option>420000</option><option>460800</option><option>921600</option></select></label>
           <button id="probe">Послухати UART</button>
         </div>
+        <div class="uart-progress" id="probe-progress" hidden>
+          <div><strong id="probe-stage"></strong><span id="probe-percent"></span></div>
+          <progress id="probe-bar" max="100" value="0" aria-label="Прогрес перевірки UART"></progress>
+          <div id="probe-stats"></div>
+        </div>
+        <ol id="probe-history"></ol>
         <p id="probe-status" class="muted" role="status">Розпізнає GPS UBX/NMEA, MAVLink, MSP, DisplayPort, CRSF, iBUS, SBUS і ESC BLHeli.</p>
+      </div>
+    </section>
+    <section id="inspector" hidden>
+      <div class="panel">
+        <div class="controls">
+          <h2>MAVLink Inspector</h2>
+          <input type="search" id="mi-query" placeholder="Назва або ID…" aria-label="Пошук повідомлень">
+          <select id="mi-source" aria-label="Джерело MAVLink"><option value="">Усі SYS / COMP</option></select>
+          <button id="mi-pause" aria-pressed="false">Пауза</button>
+          <button id="mi-clear">Очистити</button>
+        </div>
+        <p class="muted" id="mi-count"></p>
+        <div id="mi-columns">
+          <div class="mi-box"><table><thead><tr><th>Повідомлення RX</th><th>SYS / COMP</th><th>Гц</th><th>Пакети</th></tr></thead><tbody id="mi-rows"></tbody></table></div>
+          <div class="mi-box">
+            <h3 id="mi-name"></h3><p class="muted" id="mi-detail"></p>
+            <table><thead><tr><th>Поле</th><th>Значення</th><th>Тип</th></tr></thead><tbody id="mi-fields"></tbody></table>
+          </div>
+        </div>
+        <p class="muted">Частота за останні 5 с. Пауза зупиняє лише відображення. RC_CHANNELS і RC_CHANNELS_RAW — входи контролера, SERVO_OUTPUT_RAW — виходи. TUNNEL — окремі дані джерела.</p>
       </div>
     </section>
     <section id="firmware" hidden>
