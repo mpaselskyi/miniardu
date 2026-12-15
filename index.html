@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini Ardu</title>
+  <script>
+    try {
+      if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch { /* Use light mode when storage is blocked. */ }
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="protocol.js"></script>
+  <script defer src="link.js"></script>
+  <script defer src="flash.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="channels.js"></script>
+  <script defer src="frames.js"></script>
+  <script defer src="hud.js"></script>
+  <script defer src="quick.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span aria-hidden="true">✣</span><h1>Mini Ardu</h1><p>Стендова перевірка</p></div>
+      <div class="controls">
+        <span class="badge" id="link">Відключено</span>
+        <select id="transport" aria-label="Тип підключення"><option>USB</option><option>UDP</option></select>
+        <label id="udp-options" hidden>Порт <input type="number" id="udp-port" min="1024" max="65535" value="14550" style="width:100px"></label>
+        <label class="baud">біт/с <select id="baud"><option>57600</option><option selected>115200</option><option>230400</option><option>460800</option><option>921600</option></select></label>
+        <button id="connect" class="primary">Підключити USB</button>
+        <button id="theme" aria-label="Темна тема" aria-pressed="false">☾ Темна</button>
+      </div>
+    </header>
+    <div class="quick controls">
+      <strong id="current-mode">Режим —</strong>
+      <select id="mode-list" aria-label="Режими ArduCopter"></select>
+      <button id="switch-mode" disabled>Змінити режим</button>
+      <button id="restart" disabled>Перезапуск</button>
+      <button id="arm" class="danger" disabled>ARM</button>
+      <span id="command-result" role="status"></span>
+    </div>
+    <p id="notice" role="status" class="notice">Підключи контролер через USB і вибери його COM-порт.</p>
+    <div id="loading-params" hidden><progress id="param-progress"></progress><span id="param-count"></span></div>
+    <nav aria-label="Розділи">
+      <button aria-pressed="true" data-page="overview">Огляд</button>
+      <button aria-pressed="false" data-page="telemetry">Телеметрія</button>
+      <button aria-pressed="false" data-page="modes">Режими польоту</button>
+      <button aria-pressed="false" data-page="servos">Серви</button>
+      <button aria-pressed="false" data-page="params">Параметри</button>
+      <button aria-pressed="false" data-page="motors">Мотори</button>
+      <button aria-pressed="false" data-page="uart">UART</button>
+      <button aria-pressed="false" data-page="firmware">Прошивка</button>
+    </nav>
+    <section id="overview" aria-label="Огляд">
+      <div id="summary"></div>
+      <div id="blocks" role="status" hidden></div>
+      <div class="grid">
+      <div class="panel sensors"><h2>Датчики</h2><div id="checks"></div></div>
+      <div class="panel calibration"><h2>PreArm і калібрування</h2>
+        <button id="prearm" disabled>Перевірити PreArm</button>
+        <p class="muted" id="calibration">Очікую статус і повідомлення борта.</p>
+      </div>
+      <div class="panel channels"><h2>Канали пульта <small id="channel-count"></small></h2><div class="table-box"><table><thead><tr><th>Канал</th><th>Положення</th><th>мкс</th></tr></thead><tbody id="rc"></tbody></table></div></div>
+        <div class="panel motors"><h2>Телеметрія ESC</h2><div class="table-box"><table><thead><tr><th>ESC</th><th>В</th><th>А</th><th>об/хв</th><th>°C</th></tr></thead><tbody id="esc"></tbody></table></div></div>
+      <div class="panel battery"><h2>Батарейні монітори</h2>
+        <div class="table-box"><table><thead><tr><th>Монітор</th><th>В</th><th>А</th><th>Витрачено, мА·год</th><th>Залишок</th><th>°C</th></tr></thead><tbody id="batteries"></tbody></table></div>
+      </div>
+      <div class="panel events"><h2>Повідомлення борта</h2>
+        <ul class="messages" id="messages"><li>Повідомлень ще немає.</li></ul>
+      </div></div>
+    </section>
+    <section id="telemetry" hidden>
+      <div class="panel hud-panel"><h2>HUD · Авіагоризонт</h2>
+        <canvas width="800" height="400" id="hud" aria-label="Авіагоризонт"></canvas>
+        <p id="angles"></p>
+      </div>
+      <div class="panel">
+        <div class="controls"><h2>Вхідні канали RC</h2><span id="rc-state" class="badge"></span>
+          <button id="retry-rc">Запросити RC ще раз</button><button id="reset-extremes">Скинути мін. і макс.</button></div>
+        <p class="muted" id="rc-info"></p>
+        <div class="channel-grid" id="rc-grid"></div>
+      </div>
+    </section>
+    <section id="modes" hidden>
+      <div class="panel">
+        <h2>Перемикач режимів ArduCopter</h2>
+        <div class="controls">
+          <label>Канал пульта <select id="mode-channel"></select></label>
+          <span id="mode-pwm"></span>
+          <button class="primary" id="mode-save" disabled>Записати зміни</button>
+          <button id="mode-reset">Скинути зміни</button>
+        </div>
+        <p id="mode-status" class="muted" role="status"></p>
+        <div class="table-box"><table><thead><tr><th>Позиція</th><th>На борту</th><th>Новий режим</th></tr></thead><tbody id="mode-rows"></tbody></table></div>
+      </div>
+    </section>
+    <dialog id="servo-test">
+      <h2 id="test-id"></h2>
+      <p>Натисни кнопку положення або відпусти повзунок, щоб одразу перемістити серву.</p>
+      <p id="servo-feedback" class="muted"></p>
+      <input type="range" id="servo-slider" aria-label="Положення серви">
+      <div class="controls">
+        <button id="servo-min">Мін</button>
+        <button id="servo-center">Центр</button>
+        <button id="servo-max">Макс</button>
+        <button id="servo-close">Закрити</button>
+      </div>
+      <p id="test-result" role="status"></p>
+    </dialog>
+    <section id="servos" hidden>
+      <div class="panel">
+        <div class="controls">
+          <button id="servo-read">Зчитати з борта</button>
+          <button id="first-four">SERVO1–4 → Motor 1–4</button>
+          <span id="servo-state" role="status">Підключи борт для зчитування виходів.</span>
+        </div>
+        <p class="muted">Діапазон 500–2500 мкс. Під зміненими полями показано значення на борту.</p>
+        <div class="table-box"><table>
+          <thead><tr><th>Вихід</th><th>Функція</th><th>PWM, мкс</th><th>Мін.</th><th>Центр</th><th>Макс.</th><th>Реверс</th><th>Зміни</th></tr></thead>
+          <tbody id="outputs"></tbody>
+        </table></div>
+      </div>
+    </section>
+    <section id="params" hidden>
+      <div class="panel">
+        <h2>Параметри</h2>
+        <div class="controls">
+          <button id="read-params" class="primary" disabled>Зчитати з борта</button>
+          <button id="save-params" disabled>Зберегти .param</button>
+          <label class="file">Файл еталона <input id="file" type="file" accept=".param,.parm,.params,.txt,.csv"></label>
+          <button id="compare" class="primary" disabled>Порівняти з бортом</button>
+          <input id="search" type="search" aria-label="Пошук параметра" placeholder="Пошук параметра">
+        </div>
+        <div class="controls groups">
+          <button id="favorites" aria-pressed="false">★ Улюблені</button>
+          <label>Група <select id="group"></select></label>
+          <label><input id="only-diff" type="checkbox"> Тільки різниця</label>
+        </div>
+        <p class="muted" id="diff-status" role="status">Вибери файл параметрів.</p>
+        <div class="table-box"><table>
+          <thead><tr><th>Параметр</th><th>У файлі</th><th>На борту</th><th>Дія / стан</th></tr></thead>
+          <tbody id="diff"></tbody>
+        </table></div>
+      </div>
+    </section>
+    <section id="motors" hidden>
+      <div class="panel diagram">
+        <h2>Розташування моторів</h2>
+        <label>Рама <select id="frame-choice"></select></label>
+        <p id="frame-info" class="muted" role="status"></p>
+        <img id="frame-picture" hidden referrerpolicy="no-referrer" alt="">
+        <p id="frame-error" role="status"></p>
+        <p class="muted">Цифри позначають номери моторів, літери — порядок тестування. Стрілки показують напрям обертання.</p>
+        <a href="https://ardupilot.org/copter/docs/connect-escs-and-motors.html" target="_blank" rel="noopener noreferrer">Схеми ArduPilot ↗</a>
+      </div>
+      <div class="panel">
+        <h2>Тест мотора</h2>
+        <p class="muted">Зніми пропелери перед тестом. Порядок A–L залежить від рами ArduCopter.</p>
+        <label class="confirm"><input id="props" type="checkbox"> Пропелери знято</label>
+        <div class="controls">
+          <label>Газ, % <input id="throttle" type="number" min="1" max="15" step="1" value="5"></label>
+          <label>Час, с <input id="seconds" type="number" min="0.5" max="3" step="0.5" value="1"></label>
+        </div>
+        <div id="motor-pad"></div>
+        <p class="muted" id="test-path"></p>
+        <p id="map-status" role="status"></p>
+        <p id="motor-status" class="muted" role="status">Потрібен підключений і роззброєний ArduCopter.</p>
+      </div>
+    </section>
+    <section id="uart" hidden>
+      <div class="panel">
+        <h2>UART контролера</h2>
+        <button id="read-uart" disabled>Зчитати конфігурацію SERIALn</button>
+        <p id="uart-status" class="muted" role="status">Тут буде поточна конфігурація портів.</p>
+        <div class="table-box"><table>
+          <thead><tr><th>Порт</th><th>Протокол</th><th>Бод</th><th>RX / TX, кбіт/с</th><th>RX, кБ/с</th><th>TX, кБ/с</th><th>Втрачено RX, Б</th><th>Перевірка</th></tr></thead>
+          <tbody id="uart-rows"></tbody>
+        </table></div>
+        <p class="muted" id="port-result" role="status">«Пробити» читає RX на поточній швидкості. Під час перевірки частина даних може не потрапити до драйвера борта.</p>
+        <code id="hex"></code>
+      </div>
+      <div class="panel">
+        <h2>Перевірка через USB–UART</h2>
+        <p class="muted">Вибери окремий COM-порт адаптера, що приймає сигнал від пристрою. Автопошук перевіряє 10 швидкостей.</p>
+        <div class="controls">
+          <label>біт/с <select id="probe-baud"><option value="0">Автопошук</option><option>100000</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option><option>420000</option><option>460800</option><option>921600</option></select></label>
+          <button id="probe">Послухати UART</button>
+        </div>
+        <p id="probe-status" class="muted" role="status">Розпізнає GPS UBX/NMEA, MAVLink, MSP, DisplayPort, CRSF, iBUS, SBUS і ESC BLHeli.</p>
+      </div>
+    </section>
+    <section id="firmware" hidden>
+      <div class="panel">
+        <h2>Прошивка ArduPilot</h2>
+        <p class="muted">Вибери файл .apj для своєї плати. Потрібен штатний ArduPilot bootloader у COM-режимі.</p>
+        <div class="controls">
+          <label class="file">Файл прошивки <input id="apj" type="file" accept=".apj"></label>
+          <button id="reboot" disabled>Перейти в bootloader</button>
+          <button id="flash" class="primary" disabled>Вибрати порт і прошити</button>
+        </div>
+        <p class="muted" id="flash-status" role="status">Очікую файл .apj.</p>
+        <progress id="flash-progress" max="100" value="0"></progress>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
