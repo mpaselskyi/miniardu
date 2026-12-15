@@ -9,16 +9,17 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="protocol.js"></script>
-  <script defer src="link.js"></script>
-  <script defer src="flash.js"></script>
-  <script defer src="metadata.js"></script>
-  <script defer src="app.js"></script>
-  <script defer src="channels.js"></script>
-  <script defer src="frames.js"></script>
-  <script defer src="hud.js"></script>
-  <script defer src="quick.js"></script>
+  <link rel="stylesheet" href="style.css?v=rc4">
+  <script defer src="protocol.js?v=rc4"></script>
+  <script defer src="link.js?v=rc4"></script>
+  <script defer src="flash.js?v=rc4"></script>
+  <script defer src="descriptions.js?v=rc4"></script>
+  <script defer src="metadata.js?v=rc4"></script>
+  <script defer src="app.js?v=rc4"></script>
+  <script defer src="channels.js?v=rc4"></script>
+  <script defer src="frames.js?v=rc4"></script>
+  <script defer src="hud.js?v=rc4"></script>
+  <script defer src="quick.js?v=rc4"></script>
 </head>
 <body>
   <main>
@@ -45,7 +46,7 @@
     <div id="loading-params" hidden><progress id="param-progress"></progress><span id="param-count"></span></div>
     <nav aria-label="Розділи">
       <button aria-pressed="true" data-page="overview">Огляд</button>
-      <button aria-pressed="false" data-page="telemetry">Телеметрія</button>
+      <button aria-pressed="false" data-page="telemetry">Канали RC</button>
       <button aria-pressed="false" data-page="modes">Режими польоту</button>
       <button aria-pressed="false" data-page="servos">Серви</button>
       <button aria-pressed="false" data-page="params">Параметри</button>
@@ -126,6 +127,16 @@
     <section id="params" hidden>
       <div class="panel">
         <h2>Параметри</h2>
+        <details id="catalog">
+          <summary id="catalog-title">Довідник ArduCopter</summary>
+          <p>Тут показано можливі значення. Фактичні параметри підключеного борта наведено в таблиці нижче.</p>
+          <input type="search" id="catalog-query" placeholder="BATT_MONITOR, SERVO1_FUNCTION, крен…" aria-label="Пошук у довіднику">
+          <p id="catalog-count" role="status"></p>
+          <div class="catalog-body">
+            <select size="10" id="catalog-list" aria-label="Параметри довідника"></select>
+            <div id="catalog-values"></div>
+          </div>
+        </details>
         <div class="controls">
           <button id="read-params" class="primary" disabled>Зчитати з борта</button>
           <button id="save-params" disabled>Зберегти .param</button>

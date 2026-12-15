@@ -4,7 +4,7 @@ window.channelView = (() => {
   let snapshot = null;
   const channels = Array.from({length: 18}, (_, i) => {
     const node = document.createElement('article');
-    node.innerHTML = '<strong></strong>CH' + (i + 1) + '<div class="track"></div><small></small>';
+    node.innerHTML = '<strong></strong>CH' + (i + 1) + '<div class="track"></div><div class="rc-roles"></div><small></small>';
     $('rc-grid').append(node);
     return node;
   });
@@ -35,12 +35,56 @@ window.channelView = (() => {
     }
   }
 
+  const axes = {ROLL:'Крен (Roll)',PITCH:'Тангаж (Pitch)',THROTTLE:'Газ',YAW:'Рискання (Yaw)'};
+  const options = {81:'DISARM · роззброєння',153:'ARM / DISARM',154:'ARM / DISARM + AirMode',
+    165:'ARM / аварійна зупинка моторів',212:'Підвіс 1 · крен',213:'Підвіс 1 · нахил',214:'Підвіс 1 · поворот',
+    215:'Підвіс 2 · крен',216:'Підвіс 2 · нахил',217:'Підвіс 2 · поворот'};
+  function roles(n) {
+    const result = [];
+    const get = key => configured.get(key)?.value;
+    for (const [key,text] of Object.entries(axes)) if (get('RCMAP_'+key) === n) result.push(text);
+    if (get('FLTMODE_CH') === n) result.push('Перемикач режимів');
+    const opt = get('RC'+n+'_OPTION');
+    if (opt) result.push(options[opt] || paramLabel('RC5_OPTION',opt) || 'RC'+n+'_OPTION = '+opt);
+    for (let i=1;i<=32;i++) {
+      const fn = get('SERVO'+i+'_FUNCTION');
+      if ((fn === 1 && n === i) || (n <= 16 && (fn === 50+n || fn === 139+n)))
+        result.push('→ SERVO'+i+(fn >= 140 ? ' · масштабований' : ' · напряму'));
+    }
+    return result;
+  }
+
   function telemetry(rc) {
     let valid = 0;
     channels.forEach((node, index) => {
       const value = rcValue(rc, index);
       if (value) valid++;
       const bounds = limits.get(index);
+      const assignments = roles(index+1);
+      const box = node.children[2];
+      const modes = configured.get('FLTMODE_CH')?.value === index+1 ?
+        Array.from({length:6},(_,i) => {
+          const v = configured.get('FLTMODE'+(i+1))?.value;
+          return (i+1) + ' · ' + (v === 3 ? 'Auto' : paramLabel('FLTMODE1',v) || (v ?? '—'));
+        }).join('   /   ') : '';
+      const empty = paramsComplete ? 'Немає відомих призначень' : 'Очікую параметри';
+      const key = JSON.stringify([assignments,modes,empty]);
+      if (box.dataset.key !== key) {
+        box.dataset.key = key;
+        box.replaceChildren();
+        if (!assignments.length) box.textContent = empty;
+        for (const text of assignments) {
+          const tag = document.createElement('span');
+          tag.textContent = text;
+          tag.className = text.startsWith('→') ? 'output' : text.includes('ARM') ? 'arm' : '';
+          box.append(tag);
+        }
+        if (modes) {
+          const line = document.createElement('div');
+          line.textContent = modes;
+          box.append(line);
+        }
+      }
       node.firstChild.textContent = value ? value + ' мкс' : '—';
       node.children[1].style.setProperty('--position', Math.max(0, Math.min(100, (value - 1000) / 10)) + '%');
       node.lastChild.textContent = bounds ? 'Мін. ' + bounds[0] + '   ·   Макс. ' + bounds[1] : 'Без вимірів';
@@ -163,6 +207,11 @@ window.channelView = (() => {
         input.max = 2500;
       }
       const old = document.createElement('small');
+      if (index === 0) {
+        const heading = document.createElement('div');
+        heading.className = 'servo-role';
+        cell.append(heading);
+      }
       cell.append(input,old);
       const value = () => index === 0 ? +input.value : index === 4 ? +input.checked : input.valueAsNumber;
       fields.push({key,name,input,old,value});
@@ -198,7 +247,12 @@ window.channelView = (() => {
         const display = field.key === 'FUNCTION' ? label(current) :
           field.key === 'REVERSED' ? (current ? 'Так' : 'Ні') : current;
         field.input.disabled = busy;
-        if (field.key === 'FUNCTION') field.input.title = field.input.selectedOptions[0]?.text || '';
+        if (field.key === 'FUNCTION') {
+          field.input.title = field.input.selectedOptions[0]?.text || '';
+          const title = label(field.value());
+          if (field.input.previousElementSibling.textContent !== title)
+            field.input.previousElementSibling.textContent = title;
+        }
         field.old.hidden = !edits.includes(field);
         field.old.textContent = 'Було · ' + display;
       }
@@ -339,5 +393,5 @@ window.channelView = (() => {
       if (fn && names.includes(fn.name) && configured.has(fn.name)) fn.input.value = configured.get(fn.name).value;
     }
   }
-  return {receive,render,clear,syncFunctions};
+  return {receive,render,clear,syncFunctions,roles};
 })();

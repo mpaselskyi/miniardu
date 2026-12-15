@@ -382,6 +382,13 @@ function renderChannels(online) {
   present.forEach((value, index) => {
     const available = value > 0 && value !== 65535;
     const row = tableRow($('rc'), ['CH' + (index + 1), '', available ? value : '—']);
+    const roles = window.channelView?.roles(index+1) || [];
+    if (roles.length) {
+      const hint = document.createElement('div');
+      hint.className = 'rc-summary';
+      hint.textContent = roles.join(' · ');
+      row.cells[0].append(hint);
+    }
     if (available) {
       const track = document.createElement('div');
       track.className = 'track';
@@ -424,9 +431,7 @@ function renderChannels(online) {
 function renderUart() {
   const table = $('uart-rows');
   const prior = new Map([...table.rows].map(row => [row.dataset.port,row]));
-  const usb = $('transport').value === 'USB';
-  const reason = !usb ? '«Пробити» доступно лише через USB. Через UDP можна зчитати параметри SERIAL та статистику портів.'
-    : !link?.online ? 'Підключи контролер через USB.' : link.board.payload[6] & 128 ? 'Для перевірки потрібен роззброєний контролер.'
+  const reason = !link?.online ? 'Підключи контролер через USB або UDP.' : link.board.payload[6] & 128 ? 'Для перевірки потрібен роззброєний контролер.'
     : operation ? 'Триває інша операція.' : '';
   set('uart-help',reason);
   $('uart-help').hidden = !reason;
@@ -478,12 +483,16 @@ function renderUart() {
 function probeBoardPort(port) {
   return run('probe-port', async () => {
     const board = link;
-    if (!board?.online || board.board.payload[6] & 128 || $('transport').value !== 'USB') return;
+    if (!board?.online || board.board.payload[6] & 128) return;
+    if ($('transport').value === 'UDP' && !confirm('Перевірити ' + port + ' через UDP? Не вибирай порт поточного зв’язку. Читання RX може перервати потік даних до контролера.')) return;
     const device = 100 + Number(port.slice(6));
     const bytes = [];
+    let replies = 0;
     const receive = ({id,payload}) => {
-      if (id === 126 && payload[6] === device && payload[7] & 1 && payload[8] <= 70)
+      if (id === 126 && payload[6] === device && payload[7] & 1 && payload[8] <= 70) {
+        replies++;
         bytes.push(...payload.subarray(9,9+payload[8]));
+      }
     };
     const request = new Uint8Array(79);
     request[6] = device;
@@ -503,7 +512,8 @@ function probeBoardPort(port) {
     if (link !== board) return;
     const detected = detectUart(Uint8Array.from(bytes));
     const status = bytes.length ? detected || 'Невідомий протокол' :
-      'Немає відповіді SERIAL_CONTROL. Драйвер міг уже прочитати RX або прошивка не підтримує запит.';
+      replies ? 'Борт відповів, але RX порожній.' :
+      'Немає відповіді SERIAL_CONTROL. Перевір наявність даних RX, підтримку прошивки й двосторонню передачу MAVLink у програмі-посереднику.';
     set('port-result', port + ' · ' + bytes.length + ' Б · ' + status);
     set('hex',bytes.slice(0,64).map(n => n.toString(16).padStart(2,'0')).join(' '));
   }, 'port-result');
@@ -673,6 +683,46 @@ function favoriteStar(name) {
   return star;
 }
 
+function describeCatalogItem() {
+  const name = $('catalog-list').value;
+  const info = paramInfo(name);
+  const pane = $('catalog-values');
+  pane.replaceChildren();
+  if (!name) return;
+  const title = document.createElement('strong');
+  title.textContent = name;
+  pane.append(title);
+  const description = document.createElement('p');
+  description.textContent = parameterDocs(name);
+  pane.append(description);
+  if (!info) return;
+  if (info.unit) return pane.append(' · Одиниця вимірювання — ' + info.unit);
+  for (const [code,text] of Object.entries(info.bits || info.values).sort(([a],[b]) => a-b)) {
+    const line = document.createElement('div');
+    const key = document.createElement('b');
+    key.textContent = info.bits ? 'Біт ' + code : code;
+    line.append(key, ' · ' + text);
+    pane.append(line);
+  }
+}
+function filterCatalog() {
+  const query = $('catalog-query').value.trim().toUpperCase();
+  const names = parameterDocs.names.filter(name => {
+    if (name.includes(query)) return true;
+    const info = paramInfo(name);
+    return parameterDocs(name).toUpperCase().includes(query) || Object.values(info?.bits || info?.values || {}).some(v => v.toUpperCase().includes(query));
+  });
+  const list = $('catalog-list');
+  list.replaceChildren(...names.map(n => new Option(n,n)));
+  list.value = names.includes(query) ? query : (!query ? 'BATT_MONITOR' : names[0] || '');
+  set('catalog-count','Знайдено ' + names.length + ' з ' + parameterDocs.names.length);
+  describeCatalogItem();
+}
+set('catalog-title','Довідник ArduCopter · ' + parameterDocs.names.length + ' параметрів');
+$('catalog').ontoggle = () => { if ($('catalog').open) filterCatalog(); };
+$('catalog-list').onchange = describeCatalogItem;
+$('catalog-query').oninput = filterCatalog;
+
 function drawParams() {
   updateFavorites();
   const onlyFavorites = $('favorites').getAttribute('aria-pressed') === 'true';
@@ -718,6 +768,13 @@ function drawParams() {
       row.cells[i].append(hint);
     }
     row.cells[0].prepend(favoriteStar(name));
+    const description = parameterDocs(name);
+    if (description) {
+      const note = document.createElement('div');
+      note.className = 'param-description';
+      note.textContent = description;
+      row.cells[0].append(note);
+    }
     if (current === undefined && !paramsComplete) row.cells[3].textContent = 'Ще не зчитано';
     if (onlyFavorites && current === undefined && !reference?.has(name)) {
       row.cells[3].textContent = paramsComplete ? 'Відсутній на борту' : 'Очікую зчитування';
@@ -802,7 +859,11 @@ async function editParam(name, fromFile = false) {
 
 function priorityNames() {
   const names = ['FRAME_CLASS','FRAME_TYPE'];
-  if (page === 'servos') {
+  if (page === 'telemetry') {
+    names.push('RCMAP_ROLL','RCMAP_PITCH','RCMAP_THROTTLE','RCMAP_YAW','FLTMODE_CH');
+    for (let n=1;n<=16;n++) names.push('RC'+n+'_OPTION','SERVO'+n+'_FUNCTION');
+    for (let n=1;n<=6;n++) names.push('FLTMODE'+n);
+  } else if (page === 'servos') {
     for (let n=1;n<=16;n++) {
       for (const key of ['FUNCTION','MIN','TRIM','MAX','REVERSED']) names.push('SERVO'+n+'_'+key);
     }

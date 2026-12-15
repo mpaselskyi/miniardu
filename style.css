@@ -282,3 +282,22 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
 #enum-editor::backdrop { background:#0a162b99 }
 #enum-options { display:block; width:100%; margin:8px 0 20px; max-width:75vw }
 #uart-help { color:var(--warning); background:var(--warn-bg); padding:10px; border-radius:8px }
+
+#catalog { padding:14px; background:var(--soft); border-radius:12px; margin:0 0 16px }
+#catalog summary { cursor:pointer; color:var(--accent); font-weight:700 }
+#catalog-query { width:100%; max-width:520px }
+.catalog-body { display:grid; grid-template-columns:minmax(230px,1fr) 2fr; gap:12px }
+#catalog-list,#catalog-values { width:100%; min-width:0; height:290px; overflow:auto; background:var(--panel); border-radius:10px; padding:10px }
+#catalog-list option,#catalog-values div { padding:5px }
+#catalog-values b { color:var(--accent) }
+@media(max-width:700px){.catalog-body { grid-template-columns:100% } #catalog-list {height:140px}}
+
+.servo-role { color:var(--ink); white-space:normal; font-weight:700; margin-bottom:6px }
+.rc-roles { display:flex; flex-wrap:wrap; gap:6px; align-items:center; color:var(--muted); font-size:13px; margin-bottom:7px }
+.rc-roles span { border-radius:7px; padding:4px 9px; background:var(--soft); color:var(--accent); font-weight:650 }
+.rc-roles .output { background:var(--good-bg); color:var(--ok) }
+.rc-roles .arm { background:var(--warn-bg); color:var(--warning) }
+.rc-summary,.param-description { white-space:normal; color:var(--muted); font-size:13px; margin-top:4px; font-weight:400; overflow-wrap:anywhere }
+.rc-summary { min-width:100px; max-width:160px; text-align:left }
+#diff .param-description { min-width:220px; max-width:460px }
+#catalog-values { white-space:normal; overflow-wrap:anywhere }
