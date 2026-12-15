@@ -301,3 +301,47 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
 .rc-summary { min-width:100px; max-width:160px; text-align:left }
 #diff .param-description { min-width:220px; max-width:460px }
 #catalog-values { white-space:normal; overflow-wrap:anywhere }
+
+/* Compact RC and attitude view */
+#telemetry:not([hidden]) { display:grid; grid-template-columns:clamp(285px,26vw,360px) minmax(0,1fr); gap:12px; align-items:start }
+#telemetry .panel { min-width:0; padding:12px; margin:0 }
+#telemetry h2 { font-size:16px }
+#telemetry .hud-panel { position:sticky; top:10px }
+#telemetry #hud { margin:9px auto; width:100%; border-radius:8px }
+#telemetry #angles { font-size:13px; margin:0; text-wrap:balance }
+#telemetry .controls { gap:6px }
+#telemetry .badge,#telemetry button { padding:4px 9px; font-size:13px; min-height:30px }
+#telemetry #retry-rc { margin-left:auto }
+#rc-info { font-size:13px; margin:6px 0 9px }
+#rc-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+#rc-grid article { padding:7px 10px; font-size:13px; font-weight:650; min-width:0; font-variant-numeric:tabular-nums }
+#rc-grid strong { color:var(--accent); font-size:14px }
+#rc-grid .track { margin:6px 0; height:5px }
+#rc-grid .track::after { height:9px; top:-2px }
+#rc-grid .rc-roles { font-size:12px; gap:3px; margin:0; font-weight:400; overflow-wrap:anywhere }
+#rc-grid .rc-roles span { padding:1px 5px; border-radius:5px }
+#rc-grid small { margin-top:2px; color:var(--muted); font-size:12px; text-align:left; font-weight:400 }
+@media(max-width:980px) {
+  #rc-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:910px) {
+  #telemetry:not([hidden]) { grid-template-columns:100%; gap:8px }
+  #telemetry .hud-panel { position:static; display:grid; grid-template-columns: minmax(0,52%) 1fr; gap:5px 12px; align-items:end }
+  #telemetry #hud { grid-area:1/1/3/2; max-width:290px; margin:0 auto }
+  #telemetry #angles { align-self:start }
+  #telemetry .panel { padding:9px }
+}
+@media(max-width:550px) {
+  #telemetry #retry-rc { margin-left:0 }
+  #telemetry .hud-panel h2 { font-size:14px }
+  #rc-grid article { padding:6px }
+  #rc-grid strong { font-size:13px }
+  #rc-grid small { font-size:11px }
+}
+@media(max-width:375px) { #rc-grid { grid-template-columns:100% } }
+
+@media(min-width:710px) and (max-width:910px) { #rc-grid { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media(min-width:1190px) {
+  #rc-grid .unassigned { float:left; font-size:11px; margin-top:3px }
+  #rc-grid .unassigned + small { text-align:right }
+}

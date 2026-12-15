@@ -67,11 +67,12 @@ window.channelView = (() => {
           const v = configured.get('FLTMODE'+(i+1))?.value;
           return (i+1) + ' · ' + (v === 3 ? 'Auto' : paramLabel('FLTMODE1',v) || (v ?? '—'));
         }).join('   /   ') : '';
-      const empty = paramsComplete ? 'Немає відомих призначень' : 'Очікую параметри';
+      const empty = paramsComplete ? 'Без призначень' : 'Очікую параметри';
       const key = JSON.stringify([assignments,modes,empty]);
       if (box.dataset.key !== key) {
         box.dataset.key = key;
         box.replaceChildren();
+        box.classList.toggle('unassigned',!assignments.length);
         if (!assignments.length) box.textContent = empty;
         for (const text of assignments) {
           const tag = document.createElement('span');

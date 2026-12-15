@@ -11,7 +11,7 @@
       set('angles','Очікую ATTITUDE · крен, тангаж і курс');
       ctx.fillStyle = 'white';
       ctx.textAlign = 'center';
-      ctx.font = '26px Segoe UI';
+      ctx.font = '32px Segoe UI';
       ctx.fillText('Немає даних орієнтації',400,205);
       return;
     }
@@ -28,7 +28,7 @@
     ctx.fillRect(-800,0,1600,1200);
     ctx.fillStyle = 'white';
     ctx.fillRect(-800,-2,1600,4);
-    ctx.font = '600 20px Segoe UI';
+    ctx.font = '600 27px Segoe UI';
     ctx.textAlign = 'left';
     for (let angle=-90; angle<=90; angle+=5) {
       if (!angle) continue;
@@ -49,9 +49,9 @@
     ctx.fillStyle = '#12223c';
     ctx.fillRect(338,0,124,48);
     ctx.textAlign = 'center';
-    ctx.font = 'bold 28px Segoe UI';
+    ctx.font = 'bold 34px Segoe UI';
     ctx.fillStyle = 'white';
-    ctx.fillText(String(heading).padStart(3,'0')+'°',400,33);
+    ctx.fillText(String(heading).padStart(3,'0')+'°',400,36);
   }
   setInterval(draw,100);
 })();
