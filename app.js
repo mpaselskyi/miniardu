@@ -423,30 +423,54 @@ function renderChannels(online) {
 
 function renderUart() {
   const table = $('uart-rows');
-  table.replaceChildren();
+  const prior = new Map([...table.rows].map(row => [row.dataset.port,row]));
+  const usb = $('transport').value === 'USB';
+  const reason = !usb ? '«Пробити» доступно лише через USB. Через UDP можна зчитати параметри SERIAL та статистику портів.'
+    : !link?.online ? 'Підключи контролер через USB.' : link.board.payload[6] & 128 ? 'Для перевірки потрібен роззброєний контролер.'
+    : operation ? 'Триває інша операція.' : '';
+  set('uart-help',reason);
+  $('uart-help').hidden = !reason;
+  const progress = $('param-progress');
+  set('read-uart',loadingParams ? 'Зчитую параметри…' + (progress.hasAttribute('value') ? ' '+progress.value+' / '+progress.max : '')
+    : 'Зчитати конфігурацію SERIALn');
   const ports = [...new Set([...rates.keys(), ...[...configured.keys()].filter(key => /^SERIAL\d+_PROTOCOL$/.test(key)).map(key => key.split('_')[0])])];
   const hasFreshSample = performance.now() - uartSample < 5500 && link?.online;
+  let index = 0;
   for (const port of ports.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     const entry = hasFreshSample ? rates.get(port) : null;
     const protocol = configured.get(port + '_PROTOCOL')?.value;
     const baud = configured.get(port + '_BAUD')?.value;
-    const row = tableRow(table, [entry ? `${port} · ${entry.device}` : port,
+    const values = [entry ? `${port} · ${entry.device}` : port,
       protocolNames.get(protocol) ?? protocol,
       baud === undefined ? undefined : baudCodes.get(baud) ?? (baud < 2000 ? baud * 1000 : baud),
       entry ? numeric.format(entry.rx * 8) + ' / ' + numeric.format(entry.tx * 8) : undefined,
-      entry ? numeric.format(entry.rx) : undefined, entry ? numeric.format(entry.tx) : undefined, entry?.dropped]);
-    const action = row.insertCell();
+      entry ? numeric.format(entry.rx) : undefined, entry ? numeric.format(entry.tx) : undefined, entry?.dropped];
+    const row = prior.get(port) || tableRow(table, values);
+    prior.delete(port);
+    row.dataset.port = port;
+    if (table.rows[index] !== row) table.insertBefore(row,table.rows[index]);
+    index++;
+    values.forEach((v,i) => {
+      const cell = row.cells[i];
+      cell.textContent = v ?? '—';
+      delete cell.dataset.state;
+    });
+    const action = row.cells[7] || row.insertCell();
     if (/^SERIAL[1-9]$/.test(port)) {
-      const button = document.createElement('button');
-      button.textContent = 'Пробити';
-      button.disabled = !link?.online || Boolean(operation || link.board.payload[6] & 128) || $('transport').value !== 'USB';
-      button.onclick = () => probeBoardPort(port);
-      action.append(button);
+      if (!action.firstChild) {
+        const button = document.createElement('button');
+        button.textContent = 'Пробити';
+        button.onclick = () => probeBoardPort(port);
+        action.append(button);
+      }
+      action.firstChild.disabled = Boolean(reason);
+      action.firstChild.title = reason;
     }
     if (entry?.rx > 0) row.cells[4].dataset.state = 'ok';
     if (entry?.tx > 0) row.cells[5].dataset.state = 'ok';
     if (entry?.dropped > 0) row.cells[6].dataset.state = 'warn';
   }
+  for (const row of prior.values()) row.remove();
   set('uart-status', uartError || (hasFreshSample ? 'Живі лічильники з @SYS/uarts.txt'
     : link?.online ? 'Очікую знімок @SYS/uarts.txt…' : 'Підключи борт для живих лічильників.'));
 }
@@ -663,7 +687,9 @@ function drawParams() {
   const comparison = comparable && actual.size ? compareParams(comparable, actual) : null;
   const different = new Map(comparison?.diff.map(entry => [entry[0], entry[3]]) || []);
   names.sort((a, b) => groupOf(a) - groupOf(b) || a.localeCompare(b, 'en', { numeric: true }));
-  const shown = names.filter(name => (!group || groupOf(name) === group) && name.includes(query) &&
+  const shown = names.filter(name => (!group || groupOf(name) === group) && (name.includes(query) ||
+    paramLabel(name,actual.get(name)).toUpperCase().includes(query) ||
+    paramLabel(name,reference?.get(name)).toUpperCase().includes(query)) &&
     (!$('only-diff').checked || different.has(name)));
   const fragment = document.createDocumentFragment();
   let lastGroup = -1;
@@ -682,6 +708,14 @@ function drawParams() {
     const current = actual.get(name);
     for (const value of [name, valueText(reference?.get(name)), valueText(current), different.get(name) || '']) {
       row.insertCell().textContent = value;
+    }
+    for (const [i,v] of [[1,reference?.get(name)],[2,current]]) {
+      const title = paramLabel(name,v);
+      if (!title) continue;
+      const hint = document.createElement('small');
+      hint.className = 'param-hint';
+      hint.textContent = title;
+      row.cells[i].append(hint);
     }
     row.cells[0].prepend(favoriteStar(name));
     if (current === undefined && !paramsComplete) row.cells[3].textContent = 'Ще не зчитано';
@@ -715,6 +749,24 @@ function drawParams() {
     : reference ? `У файлі ${reference.size} параметрів. Зчитай дані з борта.` : 'Зчитай борт або вибери файл параметрів.');
 }
 
+function chooseValue(name,current) {
+  const values = paramInfo(name)?.values;
+  if (!values) return prompt('Нове значення для ' + name,valueText(current));
+  const dialog = $('enum-editor'), picker = $('enum-options');
+  set('enum-name',name);
+  picker.replaceChildren();
+  const codes = new Set([current,...Object.keys(values).map(Number).filter(Number.isFinite)]);
+  for (const n of [...codes].sort((a,b) => a-b)) picker.add(new Option(describedValue(name,n),n));
+  picker.add(new Option('Ввести інше число…','custom'));
+  picker.value = current;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.onclose = () => resolve(dialog.returnValue !== 'save' ? null :
+      picker.value === 'custom' ? prompt('Нове значення для ' + name,valueText(current)) : picker.value);
+  });
+}
+
 async function editParam(name, fromFile = false) {
   if (operation) return;
   if (!link?.online || (link.board.payload[6] & 128)) {
@@ -722,8 +774,9 @@ async function editParam(name, fromFile = false) {
     return;
   }
   const param = configured.get(name);
-  if (fromFile && (!reference?.has(name) || !confirm(name + ' · ' + param.value + ' → ' + reference.get(name) + '. Записати на борт?'))) return;
-  const text = fromFile ? String(reference.get(name)) : prompt(`Нове значення для ${name}`, valueText(param.value));
+  if (fromFile && (!reference?.has(name) || !confirm(name + ' · ' + describedValue(name,param.value) + ' → ' + describedValue(name,reference.get(name)) + '. Записати на борт?'))) return;
+  const text = fromFile ? String(reference.get(name)) : await chooseValue(name,param.value);
+  if (configured.get(name) !== param || !link?.online || (link.board.payload[6] & 128)) return;
   if (text === null) return;
   const value = Math.fround(Number(text.trim()));
   const ranges = { 1: [0, 255], 2: [-128, 127], 3: [0, 65535], 4: [-32768, 32767],
@@ -734,9 +787,13 @@ async function editParam(name, fromFile = false) {
     set('diff-status', 'Значення не відповідає типу параметра MAVLink.');
     return;
   }
+  if (/^SERVO\d+_FUNCTION$/.test(name) && value >= 33 && value <= 36 &&
+      value !== param.value && servoFunctions().some(p => p.value === value))
+    return swapOutput(value-32,name,'diff-status');
   await run('write-param', async () => {
     if (!link?.online || (link.board.payload[6] & 128)) throw new Error('Запис скасовано. Борт має бути роззброєний.');
     param.value = await link.setParam(param, value);
+    if (/^SERVO\d+_FUNCTION$/.test(name)) window.channelView.syncFunctions([name]);
     drawParams();
     set('diff-status', $('diff-status').textContent + ' · ' + (param.value === value ? `${name} = ${valueText(param.value)} · підтверджено бортом`
       : `${name} · борт повернув ${valueText(param.value)} замість ${valueText(value)}`));

@@ -60,7 +60,7 @@ window.channelView = (() => {
     if (code >= 140 && code <= 155) return 'RC ' + (code - 139) + ' · масштабований';
     if (code >= 33 && code <= 40) return 'Мотор ' + (code - 32);
     if (code >= 82 && code <= 85) return 'Мотор ' + (code - 73);
-    return 'Функція ' + code;
+    return paramLabel('SERVO1_FUNCTION',code) || 'Невідома функція';
   }
 
 
@@ -150,11 +150,12 @@ window.channelView = (() => {
       const input = document.createElement(index === 0 ? 'select' : 'input');
       input.setAttribute('aria-label', name);
       if (index === 0) {
-        const codes = new Set([param.value,0,1,33,34,35,36]);
+        const codes = new Set([param.value,...Object.keys(paramInfo('SERVO1_FUNCTION').values).map(Number)]);
         for (const base of [50,139]) {
           for (let i=1; i<=16; i++) codes.add(base+i);
         }
-        for (const code of codes) input.add(new Option(label(code),code));
+        for (const code of [...codes].sort((a,b) => a-b)) input.add(new Option(code + ' · ' + label(code),code));
+        input.title = input.selectedOptions[0]?.text || '';
       } else if (key === 'REVERSED') input.type = 'checkbox';
       else {
         input.type = 'number';
@@ -197,6 +198,7 @@ window.channelView = (() => {
         const display = field.key === 'FUNCTION' ? label(current) :
           field.key === 'REVERSED' ? (current ? 'Так' : 'Ні') : current;
         field.input.disabled = busy;
+        if (field.key === 'FUNCTION') field.input.title = field.input.selectedOptions[0]?.text || '';
         field.old.hidden = !edits.includes(field);
         field.old.textContent = 'Було · ' + display;
       }

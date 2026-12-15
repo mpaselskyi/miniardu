@@ -13,6 +13,7 @@
   <script defer src="protocol.js"></script>
   <script defer src="link.js"></script>
   <script defer src="flash.js"></script>
+  <script defer src="metadata.js"></script>
   <script defer src="app.js"></script>
   <script defer src="channels.js"></script>
   <script defer src="frames.js"></script>
@@ -172,6 +173,7 @@
       <div class="panel">
         <h2>UART контролера</h2>
         <button id="read-uart" disabled>Зчитати конфігурацію SERIALn</button>
+        <p id="uart-help" role="status" hidden></p>
         <p id="uart-status" class="muted" role="status">Тут буде поточна конфігурація портів.</p>
         <div class="table-box"><table>
           <thead><tr><th>Порт</th><th>Протокол</th><th>Бод</th><th>RX / TX, кбіт/с</th><th>RX, кБ/с</th><th>TX, кБ/с</th><th>Втрачено RX, Б</th><th>Перевірка</th></tr></thead>
@@ -204,5 +206,12 @@
       </div>
     </section>
   </main>
+  <dialog id="enum-editor">
+    <form method="dialog">
+      <h2 id="enum-name"></h2>
+      <label>Значення <select id="enum-options"></select></label>
+      <div class="controls"><button value="cancel" formnovalidate>Скасувати</button><button class="primary" value="save">Записати</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

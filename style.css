@@ -276,3 +276,9 @@ button:not(.primary,.danger):hover:enabled { color:var(--accent); background:var
 #servo-center { background:var(--soft); color:var(--accent) }
 #servo-min,#servo-max { background:var(--good-bg); color:var(--ok) }
 #servo-close { margin-left:auto }
+
+#diff .param-hint { display:block; white-space:normal; max-width:28em; color:var(--accent); font-weight:600; margin-top:3px }
+#enum-editor { background:var(--panel); color:var(--text); padding:24px; border:1px solid var(--line); border-radius:16px; max-width:min(95vw,520px) }
+#enum-editor::backdrop { background:#0a162b99 }
+#enum-options { display:block; width:100%; margin:8px 0 20px; max-width:75vw }
+#uart-help { color:var(--warning); background:var(--warn-bg); padding:10px; border-radius:8px }
