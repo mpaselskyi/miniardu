@@ -10,21 +10,24 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=full1">
+  <link rel="stylesheet" href="style.css?v=guide1">
   <script defer src="mav-fields.js?v=mi1"></script>
-  <script defer src="protocol.js?v=mi1"></script>
+  <script defer src="protocol.js?v=guide1"></script>
   <script defer src="link.js?v=mi1"></script>
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
   <script defer src="param-ui.js?v=full1"></script>
-  <script defer src="app.js?v=mi1"></script>
+  <script defer src="app.js?v=guide1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
   <script defer src="quick.js?v=rc4"></script>
-  <script defer src="diagnostics.js?v=diag1"></script>
+  <script defer src="diagnostics.js?v=guide1"></script>
   <script defer src="inspector.js?v=mi1"></script>
+  <link rel="stylesheet" href="guide.css?v=guide1">
+  <script defer src="guide.js?v=guide1"></script>
+  <script defer src="compare.js?v=guide1"></script>
 </head>
 <body>
   <main>
@@ -53,6 +56,7 @@
     <div id="loading-params" hidden><progress id="param-progress"></progress><span id="param-count"></span></div>
     <nav aria-label="Розділи">
       <button aria-pressed="true" data-page="overview">Огляд</button>
+      <button aria-pressed="false" data-page="guide">Майстер</button>
       <button aria-pressed="false" data-page="diagnostics">Діагностика</button>
       <button aria-pressed="false" data-page="telemetry">Канали RC</button>
       <button aria-pressed="false" data-page="modes">Режими польоту</button>
@@ -63,6 +67,23 @@
       <button aria-pressed="false" data-page="inspector">MAVLink Inspector</button>
       <button aria-pressed="false" data-page="firmware">Прошивка</button>
     </nav>
+    <section id="guide" hidden>
+      <div class="guide-layout">
+        <aside class="guide-rail">
+          <small>MINI ARDU / СТЕНД</small><h2>Майстер перевірки</h2>
+          <progress id="g-progress" value="0" max="1"></progress><p id="g-count"></p>
+          <div id="g-steps"></div>
+          <button id="g-reset">↻ Почати спочатку</button>
+        </aside>
+        <article class="guide-main">
+          <div class="guide-cap"><b id="g-number"></b><span id="g-state"></span></div>
+          <h2 id="g-title"></h2><p id="g-note"></p>
+          <div id="g-values"></div>
+          <div id="g-actions" class="controls"></div>
+          <footer class="controls"><button id="g-back">← Назад</button><button id="g-skip">Пропустити</button><button class="primary" id="g-next">Далі →</button></footer>
+        </article>
+      </div>
+    </section>
     <section id="diagnostics" hidden>
       <div class="controls diag-head">
         <h2>Діагностика</h2><span id="diag-total"></span>
@@ -72,6 +93,7 @@
       <div class="panel diag-log"><h2>Останні попередження борта</h2><div id="diag-events"></div></div>
     </section>
     <section id="overview"  aria-label="Огляд">
+      <div id="guide-banner"><div><small>СТЕНДОВА ПЕРЕВІРКА</small><h2>Перевір борт крок за кроком</h2><p>Майстер підбере перевірки за даними контролера.</p></div><button id="g-start">Відкрити майстер →</button></div>
       <div id="summary"></div>
       <div id="blocks" role="status" hidden></div>
       <div class="grid">
@@ -281,7 +303,16 @@
       </div>
     </section>
   </main>
-  <dialog id="mask-editor" aria-labelledby="mask-title">
+  <dialog id="batch" aria-labelledby="batch-title">
+      <div class="batch-head"><h2 id="batch-title">Порівняння параметрів</h2><button id="batch-close" aria-label="Закрити порівняння">×</button></div>
+      <p id="batch-file"></p>
+      <div class="controls"><label><input id="batch-all" type="checkbox"> Вибрати всі зміни</label><input id="batch-search" type="search" placeholder="Фільтр за назвою" aria-label="Фільтр відмінностей"><button id="batch-backup">Зберегти копію .param</button></div>
+      <div class="batch-list"><table><thead><tr><th>Параметр</th><th>На борту</th><th>З файлу</th><th>Стан</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
+      <progress id="batch-progress" hidden></progress>
+      <p id="batch-status" role="status"></p>
+      <div class="batch-foot"><button id="batch-stop" hidden>Зупинити після поточного</button><button id="batch-write" class="primary">Записати всі відмінності</button></div>
+    </dialog>
+    <dialog id="mask-editor" aria-labelledby="mask-title">
       <div class="mask-head">
         <small id="mask-kind"></small><h2 id="mask-title"></h2>
         <details id="bit-help"><summary>Опис параметра</summary><p id="mask-description"></p></details>

@@ -90,7 +90,10 @@ function parseParams(text) {
     const fields = line.split('\t');
     const pair = fields.length >= 5 ? fields.slice(2, 4) : line.split(/\s*[,=]\s*|\s+/);
     const [name, value] = pair;
-    const number = Math.fround(Number(value));
+    const parsed = Number(value);
+    const number = Math.fround(parsed);
+    if (Number.isInteger(parsed) && parsed!==number)
+      throw new Error('Рядок '+(index+1)+' · число неможливо передати без втрати точності.');
     if (pair.length !== 2 || !/^[A-Z][A-Z0-9_]{0,15}$/.test(name) ||
         !/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ||
         !Number.isFinite(number) || params.has(name)) {

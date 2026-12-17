@@ -124,6 +124,7 @@
     const lines = ['MiniArdu · Діагностика',date.toLocaleString('uk-UA')+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone,
       $('link').textContent+' · '+$('transport').value,summary(items),'',
       ...items.map(i=>i.title+' | '+states[i.state]+' | '+i.value+' | '+i.desc),
+      '',...(page==='guide' ? window.guideView.report() : []),
       '','Журнал поточного сеансу · останні '+log.length+' повідомлень',
       ...log.map(e=>e.stamp+' · MAV_SEVERITY '+e.severity+' · '+e.text),
       '','Звіт відображає отриману телеметрію. Відсутність даних не підтверджує несправність.'];
@@ -133,5 +134,6 @@
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   };
+  window.diagnosticSnapshot = snapshot;
   window.renderDiagnostics = paint;
 })();

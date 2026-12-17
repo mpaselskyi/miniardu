@@ -291,7 +291,8 @@ function render() {
   $('refresh-data').disabled = !online || disabled || Boolean(loadingParams);
   set('refresh-data',loadingParams ? 'Зчитую дані…' : '↻ Оновити дані');
   $('read-params').disabled = !online || disabled || Boolean(loadingParams);
-  $('compare').disabled = !online || disabled || !reference;
+  $('compare').disabled = !online || disabled || !reference || Boolean(loadingParams);
+  $('file').disabled=operation==='batch';
   $('save-params').disabled = !paramsComplete || disabled;
   $('read-uart').disabled = !online || disabled || Boolean(loadingParams);
   $('prearm').disabled = !online || armed || disabled;
@@ -364,6 +365,7 @@ function render() {
     status ? `${current >= 0 ? numeric.format(current / 100) + ' А' : 'Струм невідомий'}${remaining >= 0 ? ' · ' + remaining + '%' : ''}` : '',
     status && voltage !== 65535 && voltage > 0 ? 'ok' : '');
 
+  window.guideView?.render();
   if (page === 'diagnostics') window.renderDiagnostics?.();
   if (page === 'overview') renderChannels(online);
   if (page === 'uart') renderUart();
@@ -970,12 +972,6 @@ $('refresh-data').onclick = async () => {
     set('notice','Оновлено ' + configured.size + ' параметрів · ' + new Date().toLocaleTimeString('uk-UA'));
 };
 $('read-params').onclick = $('read-uart').onclick = readParams;
-$('compare').onclick = () => {
-  $('only-diff').checked = true;
-  if (loadingParams) void prioritize(loadingParams);
-  if (configured.size || loadingParams) drawParams();
-  else void readParams();
-};
 for (const id of ['group', 'search', 'only-diff', 'only-masks']) $(id).oninput = drawParams;
 let searchTimer;
 $('search').addEventListener('input', () => {
@@ -986,7 +982,11 @@ $('file').onchange = async () => {
   reference = null;
   try {
     const selected = $('file').files[0];
-    if (selected) reference = parseParams(await selected.text());
+    if (selected) {
+      const contents=await selected.text();
+      if ($('file').files[0]!==selected) return;
+      reference=parseParams(contents);
+    }
     if (loadingParams) void prioritize(loadingParams);
     drawParams();
   } catch (error) {
@@ -994,6 +994,7 @@ $('file').onchange = async () => {
     set('diff-status', error.message);
   }
   render();
+  if (reference && paramsComplete && link?.online && !operation) $('compare').click();
 };
 $('save-params').onclick = () => {
   const contents = [...configured.values()].sort((a, b) => a.name.localeCompare(b.name))
