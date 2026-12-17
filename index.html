@@ -17,8 +17,9 @@
   <script defer src="flash.js?v=rc4"></script>
   <script defer src="descriptions.js?v=rc4"></script>
   <script defer src="metadata.js?v=rc4"></script>
-  <script defer src="param-ui.js?v=full1"></script>
-  <script defer src="app.js?v=guide1"></script>
+  <script defer src="protection.js?v=guard1"></script>
+  <script defer src="param-ui.js?v=guard1"></script>
+  <script defer src="app.js?v=guard1"></script>
   <script defer src="channels.js?v=rc5"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
@@ -27,7 +28,7 @@
   <script defer src="inspector.js?v=mi1"></script>
   <link rel="stylesheet" href="guide.css?v=guide1">
   <script defer src="guide.js?v=guide1"></script>
-  <script defer src="compare.js?v=guide1"></script>
+  <script defer src="compare.js?v=guard1"></script>
 </head>
 <body>
   <main>
@@ -195,6 +196,7 @@
           <label class="mask-toggle"><input id="only-masks" type="checkbox"> Бітові маски</label>
           <button id="favorites" aria-pressed="false">★ Улюблені</button>
           <label>Група <select id="group"></select></label>
+          <label title="Приховати параметри з позначкою ReadOnly"><input type="checkbox" id="hide-special" checked> Сховати лише для читання</label>
           <label><input id="only-diff" type="checkbox"> Тільки різниця</label>
         </div>
         <p class="muted" id="diff-status" role="status">Вибери файл параметрів.</p>
@@ -306,6 +308,7 @@
   <dialog id="batch" aria-labelledby="batch-title">
       <div class="batch-head"><h2 id="batch-title">Порівняння параметрів</h2><button id="batch-close" aria-label="Закрити порівняння">×</button></div>
       <p id="batch-file"></p>
+      <label><input type="checkbox" id="batch-hide" checked> Сховати лише для читання <strong id="batch-hidden"></strong></label>
       <div class="controls"><label><input id="batch-all" type="checkbox"> Вибрати всі зміни</label><input id="batch-search" type="search" placeholder="Фільтр за назвою" aria-label="Фільтр відмінностей"><button id="batch-backup">Зберегти копію .param</button></div>
       <div class="batch-list"><table><thead><tr><th>Параметр</th><th>На борту</th><th>З файлу</th><th>Стан</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
       <progress id="batch-progress" hidden></progress>

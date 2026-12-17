@@ -205,14 +205,15 @@ const paramTable=(()=>{
     }
     const cell=row.insertCell();
     const status=document.createElement('small');
-    status.textContent=differences.get(name) || '';
+    const locked=paramProtection.locked(name);
+    status.textContent=locked ? 'Лише читання' : differences.get(name) || '';
     if (current===undefined) status.textContent=!paramsComplete ? 'Ще не зчитано' : 'Відсутній на борту';
     if (status.textContent) cell.append(status);
-    if (file!==undefined && current!==undefined && file!==current) {
+    if (!locked && file!==undefined && current!==undefined && file!==current) {
       row.classList.add('different');
       cell.append(action('З файлу',()=>editParam(name,true),'edit-param'));
     }
-    if (current!==undefined && configured.get(name)?.type) {
+    if (!locked && current!==undefined && configured.get(name)?.type) {
       const edit=action(mask?'Прапорці':'Змінити',()=>editParam(name),'edit-param'+(mask?' mask-action':''));
       edit.setAttribute('aria-label','Змінити '+name);
       cell.append(edit);

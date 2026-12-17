@@ -784,6 +784,7 @@ function drawParams() {
   updateFavorites();
   const onlyFavorites = $('favorites').getAttribute('aria-pressed') === 'true';
   const masks = $('only-masks').checked;
+  const hideSpecial = $('hide-special').checked;
   const actual = new Map([...configured].map(([key, item]) => [key, item.value]));
   const query = $('search').value.trim().toUpperCase();
   const group = +$('group').value;
@@ -792,7 +793,7 @@ function drawParams() {
     ? new Map([...reference].filter(([key]) => actual.has(key))) : reference;
   const comparison = comparable && actual.size ? compareParams(comparable, actual) : null;
   const different = new Map(comparison?.diff.map(entry => [entry[0], entry[3]]) || []);
-  const shown = names.filter(name => (!group || groupOf(name) === group) &&
+  const shown = names.filter(name => (!hideSpecial || !paramProtection.locked(name)) && (!group || groupOf(name) === group) &&
     (!masks || paramInfo(name)?.bits) && (!$('only-diff').checked || different.has(name)) &&
     (!query || name.includes(query) || parameterDocs(name).toUpperCase().includes(query) ||
       paramLabel(name,actual.get(name)).toUpperCase().includes(query) ||
@@ -800,7 +801,7 @@ function drawParams() {
       Object.values(paramInfo(name)?.bits || {}).some(label => label.toUpperCase().includes(query))));
   const categories = new Map(shown.map(name => [name,groupOf(name)]));
   shown.sort((a,b) => categories.get(a)-categories.get(b) || paramCollator.compare(a,b));
-  paramTable.update(shown,actual,different,JSON.stringify([query,group,onlyFavorites,masks,$('only-diff').checked]));
+  paramTable.update(shown,actual,different,JSON.stringify([query,group,onlyFavorites,masks,hideSpecial,$('only-diff').checked]));
   if (onlyFavorites && !favorites.size) {
     set('diff-status', 'Натисни «Улюблені» ще раз і познач потрібні параметри зірочкою ☆.');
     return;
@@ -834,6 +835,7 @@ function chooseValue(name,current) {
 }
 
 async function editParam(name, fromFile = false) {
+  if (paramProtection.locked(name)) return set('diff-status',name+' · лише читання.');
   if (operation) return;
   if (!link?.online || (link.board.payload[6] & 128)) {
     set('diff-status', 'Для запису потрібен роззброєний підключений борт.');
@@ -972,7 +974,7 @@ $('refresh-data').onclick = async () => {
     set('notice','Оновлено ' + configured.size + ' параметрів · ' + new Date().toLocaleTimeString('uk-UA'));
 };
 $('read-params').onclick = $('read-uart').onclick = readParams;
-for (const id of ['group', 'search', 'only-diff', 'only-masks']) $(id).oninput = drawParams;
+for (const id of ['group', 'search', 'only-diff', 'only-masks', 'hide-special']) $(id).oninput = drawParams;
 let searchTimer;
 $('search').addEventListener('input', () => {
   clearTimeout(searchTimer);

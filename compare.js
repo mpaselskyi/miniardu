@@ -14,25 +14,38 @@
     return board && board===link && board.online && !(board.board.payload[6]&128) &&
       paramsComplete && params===configured && reference===source && performance.now()>=motorUntil && !uncertain;
   }
-  const changes=()=>list.filter(item=>item.box.checked && !item.issue && !item.done);
+  const hide=$('batch-hide');
+  const changes=()=>list.filter(i=>i.box.checked && !i.issue && !i.done && !i.row.hidden);
+  function filterRows() {
+    const query=$('batch-search').value.trim().toUpperCase();
+    let count=0;
+    for(const i of list) {
+      const special=paramProtection.locked(i.name);
+      if (special) count++;
+      if (special && hide.checked) i.box.checked=false;
+      i.row.hidden=(special && hide.checked) || !i.name.includes(query);
+    }
+    set('batch-hidden','· '+count);
+    update();
+  }
   function update() {
     if (writing) return;
-    const eligible=list.filter(item=>!item.issue&&!item.done);
+    const eligible=list.filter(item=>!item.issue&&!item.done&&!item.row.hidden);
     const n=changes().length;
-    all.checked=!!n && n===eligible.length;
+    all.checked=n>0 && n===eligible.length;
     all.indeterminate=n>0 && n<eligible.length;
     all.disabled=!eligible.length;
     save.disabled=!n||!allowed()||!!operation;
-    save.textContent=(n===eligible.length?'Записати всі відмінності':'Записати вибрані')+' · '+n;
-    const hidden=changes().filter(item=>item.row.hidden).length;
+    save.textContent=(n && n===eligible.length && all.checked?'Записати всі видимі зміни':'Записати вибрані')+' · '+n;
     set('batch-status',!allowed()?'Потрібні зв’язок, роззброєний борт і повністю зчитані параметри.':
-      n ? 'Вибрано '+n+(hidden?' · поза фільтром '+hidden:'')+' · Перед записом збережи копію параметрів.' :
+      n ? 'Вибрано '+n+' · Перед записом збережи копію параметрів.' :
       'Немає вибраних змін.');
   }
   function show() {
     board=link; params=configured; source=reference; uncertain=false;
     if (!board?.online || !paramsComplete || !source) return;
     list=[];body.replaceChildren();
+    hide.disabled=false;hide.checked=$('hide-special').checked;
     $('batch-backup').disabled=false;
     $('batch-search').disabled=false;
     $('batch-search').value='';
@@ -41,7 +54,7 @@
     for (const [name,value] of source) {
       const param=params.get(name);
       if (param?.value===value) { same++;continue; }
-      const issue=problem(param,value);
+      const issue=paramProtection.locked(name)?'Лише читання':problem(param,value);
       const row=tableRow(body,['',param?describedValue(name,param.value):'—',describedValue(name,value),issue||'Відрізняється']);
       const label=document.createElement('label');
       const box=document.createElement('input');
@@ -54,7 +67,7 @@
     }
     const unavailable=list.filter(i=>i.issue).length;
     set('batch-file',($('file').files[0]?.name||'Еталон')+' · SYS '+board.board.sys+' · Збігів '+same+' · Змін '+(list.length-unavailable)+' · Пропущено '+unavailable+' · Лише на борту '+(params.size-same-list.filter(i=>i.param).length));
-    update();
+    filterRows();
     dialog.showModal();
     dialog.querySelector('.batch-list').scrollTop=0;
   }
@@ -65,12 +78,9 @@
   $('batch-backup').onclick=()=>$('save-params').click();
   $('batch-close').onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(writing)e.preventDefault();};
-  all.onchange=()=>{for (const i of list) if(!i.box.disabled)i.box.checked=all.checked;update();};
-  $('batch-search').oninput=()=>{
-    const query=$('batch-search').value.trim().toUpperCase();
-    for(const i of list)i.row.hidden=!i.name.includes(query);
-    update();
-  };
+  all.onchange=()=>{for (const i of list) if(!i.box.disabled && !i.row.hidden)i.box.checked=all.checked;update();};
+  hide.onchange=()=>{ $('hide-special').checked=hide.checked; drawParams(); filterRows(); };
+  $('batch-search').oninput=filterRows;
   $('batch-stop').onclick=()=>{stopped=true;$('batch-stop').disabled=true;};
   function plan(entries) {
     const final=new Map(entries.map(i=>[i.name,i.value]));
@@ -100,7 +110,7 @@
     if (!confirm('Записати '+entries.length+' змін на SYS '+board.board.sys+'?'+
       (temporary?' Для обміну моторів тимчасово вимикаються виходи · '+queue.slice(0,temporary).map(i=>i.name).join(', ')+'.':'')+
       '\nЗапис послідовний. При перериванні підтверджені зміни залишаться на борту.')) return;
-    writing=true; stopped=false;
+    writing=true; stopped=false;hide.disabled=true;
     for(const i of list)i.box.disabled=true;
     for(const id of ['batch-close','batch-write','batch-all','batch-backup','batch-search'])$(id).disabled=true;
     const bar=$('batch-progress');bar.hidden=false;bar.max=queue.length;bar.value=0;
@@ -138,7 +148,7 @@
         }
       }
     },'batch-status');
-    writing=false;
+    writing=false;hide.disabled=false;
     $('batch-stop').hidden=true;
     $('batch-close').disabled=false;
     $('batch-search').disabled=false;
