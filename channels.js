@@ -112,78 +112,104 @@ window.channelView = (() => {
   const keys = ['FUNCTION', 'MIN', 'TRIM', 'MAX', 'REVERSED'];
   const rows = new Map();
 
-  const dialog = $('servo-test');
-  const slider = $('servo-slider');
-  const positions = [$('servo-min'), $('servo-center'), $('servo-max')];
-  let testNumber;
-  let testBoard;
-  let middle;
-  function canTest(number) {
-    if (!link?.online || link.board.payload[6] & 128 || performance.now() < motorUntil) return false;
+  // Outputs AP_ServoRelayEvents::do_set_servo accepts: none, RC passthrough and gripper.
+  const free = fn => fn === 0 || fn === 1 || fn === 28 || (fn >= 51 && fn <= 66) || (fn >= 140 && fn <= 155);
+  function testRange(number) {
     const [fn,min,trim,max] = keys.map(key => configured.get('SERVO'+number+'_'+key)?.value);
-    return (fn === 0 || fn === 1 || (fn >= 51 && fn <= 66) || (fn >= 140 && fn <= 155)) &&
-      min >= 500 && min < max && trim >= min && trim <= max && max <= 2500;
+    if (!free(fn) || !(min >= 500 && min < max && trim >= min && trim <= max && max <= 2500)) return null;
+    // Scaled passthrough takes 1000–2000 and applies the limits on the board.
+    return fn >= 140 ? [1000,1500,2000] : [min,trim,max];
   }
-  function openTest(number) {
-    if (!canTest(number)) return;
-    testBoard = link;
-    testNumber = number;
-    const [fn,min,trim,max] = keys.map(key => configured.get('SERVO'+number+'_'+key)?.value);
-    const mapped = fn >= 140;
-    slider.min = mapped ? 1000 : min;
-    slider.max = mapped ? 2000 : max;
-    middle = mapped ? 1500 : trim;
-    slider.value = middle;
-    set('test-id','Тест SERVO' + number + (mapped ? ' · масштабований вхід' : ''));
-    set('test-result','');
-    dialog.showModal();
-    feedback();
+  function testBlock(number) {
+    if (!link?.online) return 'Підключи борт.';
+    if (link.board.payload[6] & 128) return 'Борт озброєний.';
+    if (performance.now() < motorUntil) return 'Триває тест мотора.';
+    if (!testRange(number)) return 'Перевір межі PWM.';
+    return '';
   }
-  function feedback() {
-    if (!dialog.open) return;
-    if (link !== testBoard || !canTest(testNumber)) return dialog.close();
-    const output = outputs.get(testNumber);
-    const pwm = output && performance.now()-output.time < 3000 && output.value && output.value !== 65535 ? output.value : '—';
-    set('servo-feedback','Задано ' + slider.value + ' мкс · вихід ' + pwm + ' мкс');
-    slider.disabled = Boolean(operation);
-    for (const button of positions) button.disabled = slider.disabled;
+  function createTest(number,cell) {
+    const box = document.createElement('div');
+    box.className = 'servo-test';
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.setAttribute('aria-label','Положення SERVO'+number);
+    const value = document.createElement('output');
+    const note = document.createElement('small');
+    note.setAttribute('role','status');
+    const buttons = ['Мін','Центр','Макс'].map((title,index) => {
+      const button = document.createElement('button');
+      button.textContent = title;
+      button.dataset.position = index;
+      button.onclick = () => move(testRange(number)?.[index]);
+      return button;
+    });
+    box.append(...buttons,slider,value);
+    cell.append(box,note);
+    let wanted = null, sending = false, scale = '';
+    // Only the latest position matters, so skip the ones passed while waiting for an answer.
+    function move(position) {
+      if (position === undefined || testBlock(number)) return;
+      slider.value = position;
+      const mapped = configured.get('SERVO'+number+'_FUNCTION').value >= 140;
+      value.textContent = mapped ? Math.round((position-1500)/5)+'%' : position;
+      wanted = position;
+      if (!sending && !operation) void send();
+    }
+    async function send() {
+      const board = link;
+      sending = true;
+      await run('servo-position',async () => {
+        try {
+          while (wanted !== null) {
+            if (board !== link || testBlock(number)) throw new Error('Тест перервано.');
+            const position = wanted;
+            wanted = null;
+            const ack = await board.cmd(183,[number,position]);
+            if (ack.payload[2] !== 0) throw new Error('Борт відмовив · MAV_RESULT '+ack.payload[2]);
+            note.textContent = '';
+          }
+        } catch (error) { note.textContent = error.message; }
+        finally { wanted = null; }
+      },'servo-state');
+      sending = false;
+    }
+    slider.oninput = () => move(slider.valueAsNumber);
+    return {update(edited,busy) {
+      const fn = configured.get('SERVO'+number+'_FUNCTION').value;
+      const usable = free(fn);
+      box.hidden = !usable;
+      if (!usable) {
+        const motor = label(fn).startsWith('Мотор');
+        note.textContent = motor ? 'Мотор · тест у вкладці «Мотори»' : 'Виходом керує борт';
+        return;
+      }
+      const range = testRange(number);
+      if (range && scale !== range.join()) {
+        scale = range.join();
+        [slider.min,,slider.max] = range;
+        slider.value = range[1];
+        value.textContent = '—';
+        note.textContent = '';
+      }
+      const reason = edited ? 'Спочатку запиши зміни.' : testBlock(number);
+      const locked = Boolean(reason) || (busy && !sending);
+      for (const control of [...buttons,slider]) control.disabled = locked;
+      box.title = reason;
+    }};
   }
-  function sendPosition() {
-    return run('servo-position', async () => {
-      if (!dialog.open || link !== testBoard || !canTest(testNumber)) return;
-      const value = slider.valueAsNumber;
-      if (!slider.checkValidity() || !Number.isInteger(value)) throw new Error('Перевір межі PWM.');
-      set('test-result','Очікую відповідь…');
-      const ack = await testBoard.cmd(183,[testNumber,value]);
-      set('test-result',ack.payload[2] === 0 ? 'Команду прийнято' : 'Відмова · MAV_RESULT ' + ack.payload[2]);
-    },'test-result');
-  }
-  slider.oninput = feedback;
-  slider.onchange = sendPosition;
-  positions.forEach((button, index) => {
-    button.onclick = () => {
-      if (operation) return;
-      slider.value = [slider.min, middle, slider.max][index];
-      feedback();
-      void sendPosition();
-    };
-  });
-  $('servo-close').onclick = () => dialog.close();
 
   function createRow(number) {
     const id = 'SERVO' + number;
-    const row = tableRow($('outputs'), [id, '', '—', '', '', '', '', '']);
+    const row = tableRow($('outputs'), [id, '', '—', '', '', '', '', '', '']);
     const fields = [];
     const save = document.createElement('button');
     save.textContent = 'Записати';
     const undo = document.createElement('button');
     undo.textContent = '↶';
     undo.title = 'Скинути зміни ' + id;
-    const test = document.createElement('button');
-    test.textContent = 'Тест';
-    test.onclick = () => openTest(number);
-    row.cells[7].append(test, undo, save);
-    test.className = 'primary';
+    save.className = 'primary';
+    row.cells[8].append(undo, save);
+    const test = createTest(number,row.cells[7]);
     for (const [i,text] of ['','','','Мін','Центр','Макс','Реверс'].entries()) {
       if (text) row.cells[i].dataset.title = text;
     }
@@ -208,11 +234,6 @@ window.channelView = (() => {
         input.max = 2500;
       }
       const old = document.createElement('small');
-      if (index === 0) {
-        const heading = document.createElement('div');
-        heading.className = 'servo-role';
-        cell.append(heading);
-      }
       cell.append(input,old);
       const value = () => index === 0 ? +input.value : index === 4 ? +input.checked : input.valueAsNumber;
       fields.push({key,name,input,old,value});
@@ -250,15 +271,12 @@ window.channelView = (() => {
         field.input.disabled = busy;
         if (field.key === 'FUNCTION') {
           field.input.title = field.input.selectedOptions[0]?.text || '';
-          const title = label(field.value());
-          if (field.input.previousElementSibling.textContent !== title)
-            field.input.previousElementSibling.textContent = title;
         }
         field.old.hidden = !edits.includes(field);
         field.old.textContent = 'Було · ' + display;
       }
       row.classList.toggle('selected', Boolean(edits.length));
-      test.disabled = busy || edits.length > 0 || !canTest(number);
+      test.update(edits.length > 0,busy);
       undo.disabled = busy || !edits.length;
       save.disabled = undo.disabled || !link?.online || Boolean(link.board.payload[6] & 128);
     }
@@ -309,7 +327,6 @@ window.channelView = (() => {
 
   function render() {
     if (page === 'telemetry') telemetry(link?.online ? fresh(live.get(65)) : null);
-    feedback();
     if (page !== 'servos') return;
     if (snapshot !== configured) {
 

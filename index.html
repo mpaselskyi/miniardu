@@ -10,7 +10,7 @@
       if (localStorage.getItem('miniardu.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
     } catch { /* Use light mode when storage is blocked. */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=guide1">
+  <link rel="stylesheet" href="style.css?v=servo1">
   <script defer src="mav-fields.js?v=mi1"></script>
   <script defer src="protocol.js?v=guide1"></script>
   <script defer src="link.js?v=mi1"></script>
@@ -20,7 +20,7 @@
   <script defer src="protection.js?v=guard1"></script>
   <script defer src="param-ui.js?v=guard1"></script>
   <script defer src="app.js?v=guard1"></script>
-  <script defer src="channels.js?v=rc5"></script>
+  <script defer src="channels.js?v=servo1"></script>
   <script defer src="frames.js?v=rc4"></script>
   <script defer src="hud.js?v=rc5"></script>
   <script defer src="quick.js?v=rc4"></script>
@@ -137,19 +137,6 @@
         <div class="table-box"><table><thead><tr><th>Позиція</th><th>На борту</th><th>Новий режим</th></tr></thead><tbody id="mode-rows"></tbody></table></div>
       </div>
     </section>
-    <dialog id="servo-test">
-      <h2 id="test-id"></h2>
-      <p>Натисни кнопку положення або відпусти повзунок, щоб одразу перемістити серву.</p>
-      <p id="servo-feedback" class="muted"></p>
-      <input type="range" id="servo-slider" aria-label="Положення серви">
-      <div class="controls">
-        <button id="servo-min">Мін</button>
-        <button id="servo-center">Центр</button>
-        <button id="servo-max">Макс</button>
-        <button id="servo-close">Закрити</button>
-      </div>
-      <p id="test-result" role="status"></p>
-    </dialog>
     <section id="servos" hidden>
       <div class="panel">
         <div class="controls">
@@ -157,9 +144,9 @@
           <button id="first-four">SERVO1–4 → Motor 1–4</button>
           <span id="servo-state" role="status">Підключи борт для зчитування виходів.</span>
         </div>
-        <p class="muted">Діапазон 500–2500 мкс. Під зміненими полями показано значення на борту.</p>
+        <p class="muted">Тест рухає серву одразу: кнопками Мін, Центр, Макс або повзунком. Межі та реверс запам’ятовує кнопка «Записати», 500–2500 мкс. На тест вимкненого виходу реверс не впливає.</p>
         <div class="table-box"><table>
-          <thead><tr><th>Вихід</th><th>Функція</th><th>PWM, мкс</th><th>Мін.</th><th>Центр</th><th>Макс.</th><th>Реверс</th><th>Зміни</th></tr></thead>
+          <thead><tr><th>Вихід</th><th>Функція</th><th>Зараз, мкс</th><th>Мін</th><th>Центр</th><th>Макс</th><th>Реверс</th><th>Тест</th><th>Зміни</th></tr></thead>
           <tbody id="outputs"></tbody>
         </table></div>
       </div>
